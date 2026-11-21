@@ -20,6 +20,7 @@ mod geometry;
 mod golden;
 mod host;
 mod panels;
+mod pill_content;
 mod settings;
 mod shell;
 
@@ -156,6 +157,49 @@ fn render_and_apply(hwnd: HWND, host: &mut RenderHost, state: &mut AppState) -> 
     Ok(frame)
 }
 
+/// Parse a small inline Pill fixture for the self-test. Uses the same serde
+/// view as the Golden Matrix, so a missing field resolves to the honest
+/// `PillFixture::default()` value.
+fn pill_fixture(json: &str) -> crate::pill_content::PillFixture {
+    serde_json::from_str(json).expect("inline Pill fixture must parse")
+}
+
+/// Build a fresh deterministic state, inject the Pill fixture, then apply the
+/// listed intents. Fresh launch arms the greeting and evaluates the meeting
+/// edge, matching the Golden Matrix path exactly.
+fn pill_self_test_state(pill_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_pill_fixture(&pill_fixture(pill_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable Pill state for one step and assert the expected
+/// content facts through the same checker the Golden Matrix uses (issue #16).
+fn check_pill_step(
+    label: &str,
+    snapshot: &app_state::FrameSnapshot,
+    expected: &golden::PillExpected,
+    failures: &mut i32,
+) {
+    let pill = &snapshot.pill;
+    println!("[pill {}] {}", label, pill.content_line());
+    println!("[pill {}] {}", label, pill.marks());
+    println!("[pill {}] {}", label, snapshot.state_line());
+    for mismatch in expected.mismatches(pill) {
+        eprintln!("[pill {label}] {mismatch}");
+        *failures += 1;
+    }
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -280,6 +324,201 @@ fn self_test(frames: u32) -> i32 {
                 failures += 1;
             }
         }
+    }
+
+    // ---- Issue #16: deterministic Pill content fidelity -----------------
+    // Every step prints the full immutable Pill view (content_line + marks +
+    // state_line) and asserts exact facts. No OS, wall-clock or network state.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Pill content: 22 deterministic battery/mode/greeting/media/mic/cam/meeting steps");
+    const LONG_TITLE: &str = "Lagu Panjang - Artis";
+    const LONG_TRACK: &str = "Lagu Panjang - Artis   ·   Lagu Panjang - Artis   ·   ";
+    const DEFAULT_LINE: &str = "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified media=short/plain meeting=-";
+    const DEFAULT_MARKS: &str = "cat=center|mic=off|meeting=|battery=AC|tokens=clock,cat";
+    const ZOOM_TITLES: &str = r#"{"meeting":{"titles":[{"process":"zoom","title":"Zoom Meeting"}]}}"#;
+    use golden::PillExpected as PE;
+
+    // 1-3: greeting armed on launch, ended, re-armed (greetingSeen ignored).
+    let s = pill_self_test_state("{}", &[]);
+    check_pill_step("01 launch", &s.snapshot(), &PE {
+        greeting: Some(true), cat_pos: Some("center".into()),
+        tokens: Some(vec!["clock".into(), "cat".into()]),
+        battery_text: Some("AC".into()), battery_expression: Some("ok".into()),
+        content_line: Some(DEFAULT_LINE.into()), marks: Some(DEFAULT_MARKS.into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state("{}", &["GreetingEnd"]);
+    check_pill_step("02 greeting-end", &s.snapshot(), &PE {
+        greeting: Some(false), cat_pos: Some("right".into()), ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state("{}", &["Launch", "GreetingEnd", "Launch"]);
+    check_pill_step("03 relaunch", &s.snapshot(), &PE {
+        greeting: Some(true), cat_pos: Some("center".into()), ..PE::default()
+    }, &mut failures);
+
+    // 4-6: battery text + expression from the same branch as root.dataset.battery.
+    let s = pill_self_test_state(r#"{"battery":{"percent":8,"charging":false}}"#, &[]);
+    check_pill_step("04 battery low", &s.snapshot(), &PE {
+        battery_text: Some("8%".into()), battery_expression: Some("low".into()),
+        marks: Some("cat=center|mic=off|meeting=|battery=8%|tokens=clock,cat".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state(r#"{"battery":{"percent":8,"charging":true}}"#, &[]);
+    check_pill_step("05 battery low charging", &s.snapshot(), &PE {
+        battery_text: Some("8%".into()), battery_expression: Some("ok".into()), ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state(r#"{"battery":{"percent":96,"charging":false}}"#, &[]);
+    check_pill_step("06 battery full", &s.snapshot(), &PE {
+        battery_text: Some("96%".into()), battery_expression: Some("full".into()), ..PE::default()
+    }, &mut failures);
+
+    // 7-10: islandContent modes + saved bar order (hidden tokens keep rank).
+    let s = pill_self_test_state("{}", &["SetText(islandContent,clock-battery)"]);
+    check_pill_step("07 mode clock-battery", &s.snapshot(), &PE {
+        island_content: Some("clock-battery".into()),
+        tokens: Some(vec!["clock".into(), "battery".into()]),
+        cat_rail: Some("none".into()),
+        content_line: Some("content=clock-battery bar=[clock>cat>battery>media>mic] tokens=[clock>battery] battery=AC/ok greeting=true cat=center/none mic=off/false cam=unverified media=short/plain meeting=-".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state("{}", &["SetText(islandContent,robot-only)"]);
+    check_pill_step("08 mode robot-only", &s.snapshot(), &PE {
+        island_content: Some("robot-only".into()),
+        tokens: Some(vec!["cat".into()]), cat_rail: Some("left".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state("{}", &["SetText(islandContent,robot-only)", "SetText(islandContent,clock-robot)"]);
+    check_pill_step("09 mode restored", &s.snapshot(), &PE {
+        island_content: Some("clock-robot".into()),
+        tokens: Some(vec!["clock".into(), "cat".into()]),
+        cat_rail: Some("right".into()), ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state("{}", &["SetList(barOrder,cat,clock,battery,media,mic)"]);
+    check_pill_step("10 bar cat-first", &s.snapshot(), &PE {
+        bar_order: Some(vec!["cat".into(), "clock".into(), "battery".into(), "media".into(), "mic".into()]),
+        tokens: Some(vec!["cat".into(), "clock".into()]), cat_rail: Some("left".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    // 11-13: media marquee duplicates only on real overflow; no SMTC claim.
+    let over = format!(
+        r#"{{"media":{{"title":"{LONG_TITLE}","playing":true,"track_width":500,"viewport_width":120,"duplicated_width":1000}}}}"#
+    );
+    let s = pill_self_test_state(&over, &[]);
+    check_pill_step("11 media long", &s.snapshot(), &PE {
+        media_track_text: Some(LONG_TRACK.into()), media_duplicated: Some(true),
+        media_speed: Some("long".into()),
+        tokens: Some(vec!["clock".into(), "cat".into(), "media".into()]),
+        cat_rail: Some("left".into()),
+        content_line: Some("content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>media] battery=AC/ok greeting=true cat=center/left mic=off/false cam=unverified media=long/dup meeting=-".into()),
+        marks: Some("cat=center|mic=off|meeting=|battery=AC|tokens=clock,cat,media".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let medium = format!(
+        r#"{{"media":{{"title":"{LONG_TITLE}","playing":true,"track_width":500,"viewport_width":120,"duplicated_width":600}}}}"#
+    );
+    let s = pill_self_test_state(&medium, &[]);
+    check_pill_step("12 media medium", &s.snapshot(), &PE {
+        media_duplicated: Some(true), media_speed: Some("medium".into()), ..PE::default()
+    }, &mut failures);
+
+    let plain = r#"{"media":{"title":"Lagu Pendek","playing":true,"track_width":100,"viewport_width":120}}"#;
+    let s = pill_self_test_state(plain, &[]);
+    check_pill_step("13 media plain", &s.snapshot(), &PE {
+        media_track_text: Some("Lagu Pendek".into()), media_duplicated: Some(false),
+        media_speed: Some("short".into()), ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state(r#"{"media":{"title":"","playing":false}}"#, &[]);
+    check_pill_step("14 media fallback", &s.snapshot(), &PE {
+        media_track_text: Some(String::new()),
+        media_fallback_title: Some("Tidak ada lagu".into()),
+        media_duplicated: Some(false), ..PE::default()
+    }, &mut failures);
+
+    // 15-18: mic joining/on/unknown/toggle and the unverified camera capsule.
+    let s = pill_self_test_state(ZOOM_TITLES, &[]);
+    check_pill_step("15 mic joining", &s.snapshot(), &PE {
+        meeting_app: Some("zoom".into()), meeting_active: Some(true),
+        mic_phase: Some("joining".into()), mic_visible: Some(true),
+        mic_title: Some("Bisukan mikrofon".into()),
+        tokens: Some(vec!["clock".into(), "cat".into(), "mic".into()]),
+        content_line: Some("content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>mic] battery=AC/ok greeting=true cat=center/right mic=joining/false cam=unverified media=short/plain meeting=zoom".into()),
+        marks: Some("cat=center|mic=joining|meeting=zoom|battery=AC|tokens=clock,cat,mic".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let muted = r#"{"meeting":{"titles":[{"process":"zoom","title":"Zoom Meeting"}]},"mic":{"muted":true}}"#;
+    let s = pill_self_test_state(muted, &["MicJoinEnd"]);
+    check_pill_step("16 mic on muted", &s.snapshot(), &PE {
+        mic_phase: Some("on".into()), mic_muted_dataset: Some("true".into()),
+        mic_aria_pressed: Some("true".into()),
+        mic_title: Some("Buka bisukan mikrofon".into()), ..PE::default()
+    }, &mut failures);
+
+    let unknown = r#"{"meeting":{"titles":[{"process":"zoom","title":"Zoom Meeting"}]},"mic":{"muted":null,"error_hint":"Core Audio menolak akses ke mikrofon (COM error)"}}"#;
+    let s = pill_self_test_state(unknown, &[]);
+    check_pill_step("17 mic unknown", &s.snapshot(), &PE {
+        mic_muted_dataset: Some("unknown".into()), mic_aria_pressed: Some("mixed".into()),
+        mic_title: Some("Mikrofon tidak bisa dikontrol · cek izin aplikasi".into()),
+        ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state(ZOOM_TITLES, &["MicToggle"]);
+    check_pill_step("18 mic toggle", &s.snapshot(), &PE {
+        mic_muted_dataset: Some("true".into()),
+        mic_title: Some("Buka bisukan mikrofon".into()), ..PE::default()
+    }, &mut failures);
+
+    let s = pill_self_test_state(r#"{"cam":{"app":"zoom","code":"unverified-shortcut","hint":""}}"#, &["CamToggle"]);
+    check_pill_step("19 cam unverified", &s.snapshot(), &PE {
+        cam_state: Some("unverified".into()), cam_verified: Some(false),
+        cam_enabled_null: Some(true), ..PE::default()
+    }, &mut failures);
+
+    // 20-22: meeting detection, 15 s chat grace and no bare-word false positive.
+    let grace = r#"{"meeting":{"captures":["discord"],"foreground_process":"discord","previous_app":"discord","grace_until_ms":25000,"now_ms":10000,"corroborated":true}}"#;
+    let s = pill_self_test_state(grace, &[]);
+    check_pill_step("20 meeting chat grace", &s.snapshot(), &PE {
+        meeting_app: Some("discord".into()), meeting_active: Some(true),
+        mic_phase: Some("joining".into()), mic_visible: Some(true),
+        ..PE::default()
+    }, &mut failures);
+
+    let expired = r#"{"meeting":{"captures":["discord"],"previous_app":"discord","grace_until_ms":20000,"now_ms":25000,"corroborated":false}}"#;
+    let s = pill_self_test_state(expired, &[]);
+    check_pill_step("21 meeting expired", &s.snapshot(), &PE {
+        meeting_app: Some(String::new()), meeting_active: Some(false),
+        mic_phase: Some("off".into()), mic_visible: Some(false),
+        content_line: Some(DEFAULT_LINE.into()), ..PE::default()
+    }, &mut failures);
+
+    let bare = r#"{"meeting":{"titles":[{"process":"chrome","title":"rapat mingguan"}]}}"#;
+    let s = pill_self_test_state(bare, &[]);
+    check_pill_step("22 meeting no false positive", &s.snapshot(), &PE {
+        meeting_app: Some(String::new()), meeting_active: Some(false),
+        mic_visible: Some(false), tokens: Some(vec!["clock".into(), "cat".into()]),
+        ..PE::default()
+    }, &mut failures);
+
+    // ADR-0007 is unchanged: Pill stays 150x36, non-click-through, egui skipped.
+    let pill_rect = geometry::pill_bounds(&s.geometry(), DETERMINISTIC_MONITOR);
+    if (pill_rect.width, pill_rect.height) != (150, 36)
+        || IslandMode::Pill.click_through()
+        || s.snapshot().mode.egui_input()
+    {
+        eprintln!("[pill 23 geometry] ADR-0007 drift: rect={pill_rect:?}");
+        failures += 1;
+    } else {
+        println!("[pill 23 geometry] 150x36, click_through=false, egui=SKIPPED (ADR-0007 intact)");
     }
 
     // End-to-end deterministic transition sequence: no human input, no
@@ -598,12 +837,13 @@ fn self_test(frames: u32) -> i32 {
 
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 6 transition steps + 12 Settings page walks + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
-        println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through.");
-        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (17 existing + 10 Settings page rows = 27).");
+        println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
+        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (27 existing + 27 Pill content rows = 54).");
         println!("[PASS] Each Settings page: exact default strings, real intent change, persist/reload, post-change fingerprint.");
-        println!("[NOTE] Unsupported OS capabilities are labeled 'not available in native build'; hotkey registration remains a stub.");
+        println!("[PASS] Pill content: battery, modes, bar order, greeting, media marquee, mic/cam, meeting + chat grace.");
+        println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }

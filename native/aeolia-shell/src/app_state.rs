@@ -11,6 +11,7 @@ use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
 use crate::panels::{self, PanelId, TodayContent};
+use crate::pill_content::{PillContentState, PillFixture, PillSnapshot};
 use crate::settings::{self, CoreSettings, SettingIntent, SettingsPage, SettingsSnapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +64,55 @@ impl OpenSource {
     }
 }
 
+/// Deterministic Pill content transitions (issue #16). Every value comes from
+/// a fixture-backed adapter owned by AppState; no intent claims real OS state.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PillIntent {
+    /// Fresh launch: re-arm the greeting on every launch. `greetingSeen` is
+    /// deliberately never consulted (working-tree renderer.ts:742-748).
+    Launch,
+    /// End the 1.5 s greeting window; the cat settles on the right rail.
+    GreetingEnd,
+    /// The 1.4 s `joining` capsule animation elapsed -> `on`.
+    MicJoinEnd,
+    /// A 6 s Core-Audio poll read the injected adapter state.
+    MicPoll,
+    /// Toggle the mic through the fixture adapter (read, flip, return new).
+    MicToggle,
+    /// Press the camera capsule. The native build records the decision but
+    /// cannot verify camera state, so it stays `unverified`.
+    CamToggle,
+    /// Re-evaluate meeting detection and chat grace from the fixture signals.
+    MeetingTick,
+}
+
+impl PillIntent {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "Launch" => Some(Self::Launch),
+            "GreetingEnd" => Some(Self::GreetingEnd),
+            "MicJoinEnd" => Some(Self::MicJoinEnd),
+            "MicPoll" => Some(Self::MicPoll),
+            "MicToggle" => Some(Self::MicToggle),
+            "CamToggle" => Some(Self::CamToggle),
+            "MeetingTick" => Some(Self::MeetingTick),
+            _ => None,
+        }
+    }
+
+    pub fn token(self) -> &'static str {
+        match self {
+            Self::Launch => "Launch",
+            Self::GreetingEnd => "GreetingEnd",
+            Self::MicJoinEnd => "MicJoinEnd",
+            Self::MicPoll => "MicPoll",
+            Self::MicToggle => "MicToggle",
+            Self::CamToggle => "CamToggle",
+            Self::MeetingTick => "MeetingTick",
+        }
+    }
+}
+
 /// The only interaction vocabulary the canonical state accepts. egui and the
 /// Win32 shell report intents; `AppState::apply` is the sole mutator.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +120,8 @@ pub enum Intent {
     Open(OpenSource),
     Close,
     SelectTab(PanelId),
+    /// Pill content transition (issue #16).
+    Pill(PillIntent),
     /// Settings is a pure view: it emits these intents and never writes
     /// canonical state. `AppState::apply` is the only mutator (ADR-0005).
     Setting(SettingIntent),
@@ -88,6 +140,7 @@ impl Intent {
                 .strip_prefix("SelectTab(")
                 .and_then(|rest| rest.strip_suffix(')'))
                 .map(|token| Self::SelectTab(PanelId::parse(token)))
+                .or_else(|| PillIntent::parse(value).map(Self::Pill))
                 .or_else(|| SettingIntent::parse(value).map(Self::Setting)),
         }
     }
@@ -97,6 +150,7 @@ impl Intent {
             Self::Open(source) => format!("Open({})", source.label()),
             Self::Close => "Close".to_string(),
             Self::SelectTab(id) => format!("SelectTab({})", id.token()),
+            Self::Pill(intent) => intent.token().to_string(),
             Self::Setting(intent) => intent.label(),
         }
     }
@@ -149,13 +203,16 @@ pub struct FrameSnapshot {
     pub expanded: Option<ExpandedSnapshot>,
     /// Immutable Settings view. `open` is false on ordinary island frames.
     pub settings: SettingsSnapshot,
+    /// Immutable Pill content view (issue #16). Present on every frame; the
+    /// renderer never owns or mutates it.
+    pub pill: PillSnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={}",
+             settings={} page={} clock={} date={} pill={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -165,6 +222,7 @@ impl FrameSnapshot {
             self.settings.active_page.token(),
             self.clock_text,
             self.date_text,
+            self.pill.content_line(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -222,6 +280,9 @@ pub struct AppState {
     pub last_open_source: OpenSource,
     /// Fixture-backed task count. No live task data is fabricated.
     pub task_count: usize,
+    /// Fixture-backed Pill content: battery, companion, media, mic/cam,
+    /// meeting and token order. AppState is its only mutator (ADR-0005).
+    pub pill: PillContentState,
     /// Working-tree default `prayerCity` (`src/main/settings.ts`), used by the
     /// Today city caption. No live weather data is read.
     pub city: &'static str,
@@ -243,6 +304,7 @@ impl Default for AppState {
             persisted_last_tab: PanelId::Web,
             last_open_source: OpenSource::Click,
             task_count: 0,
+            pill: PillContentState::fixture(),
             city: "Jakarta",
         }
     }
@@ -257,16 +319,23 @@ impl AppState {
         fixtures: Vec<ClockSnapshot>,
     ) -> Self {
         let clock = fixtures.first().copied().unwrap_or_else(clock::now);
+        let core = CoreSettings::from_geometry(settings).clamped();
+        // A fresh fixture starts like a fresh launch: greeting armed, meeting
+        // edge evaluated against the fixture signals.
+        let mut pill = PillContentState::fixture();
+        pill.arm_greeting(&core);
+        pill.meeting_edge(&core);
         Self {
             mode: IslandMode::Pill,
             frame: 0,
-            core: CoreSettings::from_geometry(settings).clamped(),
+            core,
             settings_open: false,
             settings_page: SettingsPage::General,
             monitor,
             dpi_scale,
             clock,
             clock_source: ClockSource::Fixed(fixtures),
+            pill,
             ..Self::default()
         }
     }
@@ -308,6 +377,17 @@ impl AppState {
                     }
                 }
             }
+            Intent::Pill(intent) => match intent {
+                PillIntent::Launch => self.pill.arm_greeting(&self.core),
+                PillIntent::GreetingEnd => self.pill.end_greeting(),
+                PillIntent::MicJoinEnd => self.pill.mic_join_end(),
+                PillIntent::MicPoll => self.pill.mic_poll(),
+                PillIntent::MicToggle => self.pill.mic_toggle(),
+                // No camera state source in the native build: a press records
+                // the fixture decision but never claims `verified`.
+                PillIntent::CamToggle => {}
+                PillIntent::MeetingTick => self.pill.meeting_tick(&self.core),
+            },
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -340,6 +420,12 @@ impl AppState {
     /// the very next frame without restarting.
     pub fn geometry(&self) -> GeometrySettings {
         self.core.to_geometry()
+    }
+
+    /// Inject deterministic Pill content inputs (Golden Matrix / self-test).
+    /// `AppState` remains the sole mutator of canonical Pill state (ADR-0005).
+    pub fn load_pill_fixture(&mut self, fixture: &PillFixture) {
+        self.pill.apply_fixture(fixture, &self.core);
     }
 
     /// Replace canonical settings from persistence. Used at startup/load only.
@@ -398,6 +484,7 @@ impl AppState {
             physical_rect,
             expanded,
             settings: self.settings_snapshot(),
+            pill: self.pill.snapshot(&self.core, self.mode == IslandMode::Pill),
         }
     }
 }

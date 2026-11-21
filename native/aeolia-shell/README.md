@@ -1,4 +1,4 @@
-# aeolia-shell — native shell, clock Pill, Expanded Mode and Settings (issues #11-#14)
+# aeolia-shell — native shell, clock Pill, Expanded Mode, Settings and Pill content (issues #11-#16)
 
 Production native Windows app skeleton for the Dynamic Island migration. This
 is **not** the throwaway composition prototype: module names describe the real
@@ -13,8 +13,8 @@ if `cargo` is not on PATH):
 
 ```bash
 cargo build                       # runs the shader adapter + hash gate
-cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix + negative proofs)
-cargo run -- --self-test          # deterministic Pill→Expanded→All-panels→Pill + Settings open/read/change/reapply/save/load; exits 0 on success
+cargo test                        # unit tests (geometry, clock, AppState, Pill content, Golden Matrix + negative proofs)
+cargo run -- --self-test          # deterministic Pill content, Pill→Expanded→All-panels→Pill + Settings open/read/change/reapply/save/load; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
@@ -84,14 +84,15 @@ CI/QA should use `--self-test`.
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
 11. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
-    holds the four PILL-CLOCK rows, eight issue-#13 rows (open, close, egui
-    gating, tab switch, All-panels, lastTab restore, Today strings, honest stub)
-    and five issue-#14 rows (Settings open route, General exact strings,
-    Appearance exact strings, cardWidth re-application, persistence round-trip).
+    holds 54 rows: the four PILL-CLOCK rows, eight issue-#13 rows (open, close,
+    egui gating, tab switch, All-panels, lastTab restore, Today strings, honest
+    stub), five issue-#14 rows and ten issue-#15 Settings page rows, plus 27
+    issue-#16 Pill content rows (battery, islandContent modes, bar order,
+    greeting, companion, media marquee, mic/cam capsules, meeting + chat grace).
     `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
     a machine-readable verdict and `cargo test` proves the probe fails on a
-    wrong string, wrong state, wrong geometry, wrong Settings value or malformed fixture. Screenshot
-    evidence is advisory only.
+    wrong string, wrong state, wrong geometry, wrong Pill content value or
+    malformed fixture. Screenshot evidence is advisory only.
 12. **Settings foundation (issue #14).** One native egui Settings surface opens
     from the Expanded Mode gear through the deterministic `OpenSettings`
     intent, inside the one Rust process (no WebView/Electron/Tauri). `src/settings.rs`
@@ -105,6 +106,19 @@ CI/QA should use `--self-test`.
     `animationMs`) re-apply bounds on the next rendered frame in both Pill and
     Expanded Mode. ADR-0007 holds: Pill is never click-through and keeps 150x36
     with no 39px floor.
+13. **Pill content fidelity (issue #16).** `src/pill_content.rs` reproduces the
+    working-tree Pill *content and behavior* from pure, fixture-backed inputs:
+    battery (`AC`/percent + `ok`/`low`/`full`), companion greeting re-armed on
+    every launch (`greetingSeen` and `catIdleCenter` deliberately ignored),
+    accessory/eye palette/movement, media marquee (duplicate only on real
+    overflow, short/medium/long speed classes, honest empty fallback, no SMTC
+    fabrication), mic/cam capsules with exact working-tree titles/hints
+    (unknown state is `unknown`/`mixed`, camera stays `unverified` with
+    `enabled = null`), meeting detection with 15 s chat grace, and the saved
+    bar token order + `islandContent` modes. `AppState` is the sole mutator;
+    renderers receive an immutable `PillSnapshot` inside `FrameSnapshot`. The
+    self-test prints full Pill state for 23 deterministic steps and exits
+    nonzero on any mismatch. Geometry/click-through (ADR-0007) is unchanged.
 
 ## Golden Matrix contract (`aeolia.golden-matrix.v1`)
 
@@ -141,6 +155,16 @@ default, so old fixtures still parse and the four PILL-CLOCK rows still pass.
 | `settings_shell`, `settings_pages` | `expected` | Exact shell strings from `settings.html:10-27` and the 12-page registry with implemented/stub flags. |
 | `settings_general`, `settings_appearance` | `expected` | Exact page fingerprints: `page|…`, `section|…`, then `section|label|description|control=value` rows in source order. |
 | `core_expect`, `persist_round_trip` | `expected` | Core values after edits, and after an in-memory JSON save/load round-trip (no HOME write). |
+
+### Optional issue #16 Pill fields (same `aeolia.golden-matrix.v1` schema)
+
+Still backward compatible: a missing `pill` block resolves to the honest
+default fixture, so the 27 earlier rows keep their exact verdicts.
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `pill` | `fixture` | `battery` (`percent`, `charging`), `companion` (`idle`, `eye_dx`), `media` (`title`, `playing`, `track_width`, `viewport_width`, `duplicated_width`), `mic` (`muted`: bool or `null`, `error_hint`), `cam` (`app`, `code`, `hint`), `meeting` (`titles`, `captures`, `foreground_process`, `foreground_title`, `previous_app`, `grace_until_ms`, `now_ms`, `corroborated`). |
+| `pill` | `expected` | Exact assertions on `island_content`, `bar_order`, `tokens`, battery text/expression, greeting, cat position/rail, accessory/eye, mic phase/visibility/dataset/aria/title, camera state/verified/null-enabled, media track/fallback/speed/duplication, meeting app/active, plus full `content_line` and `marks` strings. |
 
 Top-level `source_of_truth` records the oracle files for strings, geometry and
 the locale gap. The four migrated `PILL-CLOCK-*` rows keep their original ids,
@@ -213,7 +237,10 @@ named in the failure detail; none mutates a production row.
 [window] topmost=true layered=true click_through=false no_activate=true tool_window=true thick_frame=false
 [geometry] initial physical LogicalRect { x: 885, y: 4, width: 150, height: 36 }
 [device] driver=HARDWARE feature_level=0xb000  egui renderer initialized=true
-[golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004, EXP-OPEN-001 ... EXP-STUB-008, SETTINGS-OPEN-001 ... SETTINGS-PERSIST-005 (17 rows)
+[golden] PASS PILL-CLOCK-001 ... SETTINGS-ABOUT-015, PILL-BATTERY-AC-001 ... PILL-MEETING-IGNORE-027 (54 rows)
+[pill 01 launch] content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified media=short/plain meeting=-
+[pill 15 mic joining] content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>mic] battery=AC/ok greeting=true cat=center/right mic=joining/false cam=unverified media=short/plain meeting=zoom
+[pill 23 geometry] 150x36, click_through=false, egui=SKIPPED (ADR-0007 intact)
 [step 02 OPEN(click)] mode=Expanded Mode tab=web last_tab=web open=click status=STUB height=54
 [step 02] logical=(780,4) 360x92 | egui=MOUNTED | Present(hr=0x00000000)
 [step 03 TAB(today)] mode=Expanded Mode tab=today last_tab=today status=IMPLEMENTED height=204
@@ -221,12 +248,19 @@ named in the failure detail; none mutates a production row.
 [step 04 ALL-PANELS] tab=panels last_tab=today status=IMPLEMENTED height=144 -> 360x182
 [step 05 CLOSE] mode=Pill egui=SKIPPED -> 150x36
 [step 06 REOPEN(hover)] tab=today last_tab=today open=hover-timer -> 360x242
-[PASS] self-test complete: 4 deterministic Pill frames + 6 transition steps.
-[PASS] lastTab restore: active=today last=today after close/reopen.
+[PASS] self-test complete: 4 Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks.
+[PASS] Golden Matrix: 27 existing + 27 Pill content rows = 54.
 ```
 
 ## Non-goals / honest gaps
 
+- **Pill content is fixture-backed, not live OS state (issue #16).** Battery,
+  media, mic, camera and meeting signals arrive through Golden Matrix fixtures
+  and adapters; no live SMTC media source exists, camera state is always
+  `unverified` with `enabled = null`, and a mic read of `null` is painted as
+  `unknown`/`mixed` rather than a definite mute state. The greeting is re-armed
+  on every launch and ignores `greetingSeen`; `catIdleCenter` is deliberately
+  unused. No real Windows audio/camera/foreground-window state is claimed.
 - **Only Today and the All-panels grid are real native panels.** The other
   twelve tabs and Settings are honest stubs; their working-tree copy is
   reachable through Golden Matrix source pointers, not displayed as if the
@@ -296,5 +330,6 @@ native/aeolia-shell/
   src/shell.rs               Win32 HWND / DPI / monitor / click / hover timer / escape
   src/host.rs                shared D3D11 + D2D/DW + egui render host + swap-chain resize
   src/golden.rs              Golden Matrix v1 contract, probe, JSON report + negative proofs
-  src/settings.rs            Settings page registry, exact General/Appearance strings, CoreSettings + JSON stores
+  src/pill_content.rs        pure Pill content adapters (battery/companion/media/mic/cam/meeting/bar order) + fixtures
+  src/settings.rs            Settings page registry, exact strings, CoreSettings + JSON stores
 ```
