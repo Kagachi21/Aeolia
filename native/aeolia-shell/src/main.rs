@@ -25,6 +25,7 @@ mod panels;
 mod pill_content;
 mod settings;
 mod shell;
+mod utility;
 
 use app_state::{AppState, Intent, IslandMode, OpenSource};
 use clock::ClockSnapshot;
@@ -323,6 +324,53 @@ fn check_media_step(label: &str, snapshot: &app_state::FrameSnapshot) {
     println!("[media {}] sholat city={} next={}/{} countdown='{}' moon={} times={:?} hint='{}'",
         label, m.sholat.city, m.sholat.next_name, m.sholat.next_time,
         m.sholat.countdown, m.sholat.moon, m.sholat.times, m.sholat.hint);
+}
+
+/// Parse an inline utility fixture for the self-test. Missing fields resolve
+/// to working-tree defaults; no OS file/clipboard/network state is read.
+fn utility_fixture(json: &str) -> crate::utility::UtilityFixture {
+    serde_json::from_str(json).expect("inline utility fixture must parse")
+}
+
+/// Fresh canonical state with an injected utility fixture and deterministic
+/// intents. The UI never mutates state here; `AppState::apply` does.
+fn utility_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_utility_fixture(&utility_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test utility intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable utility view for one deterministic step (issue #19).
+fn check_utility_step(label: &str, snapshot: &app_state::FrameSnapshot) {
+    let u = &snapshot.utility;
+    println!("[utility {}] web sites={} first='{}' add='{}' save='{}' native='{}'",
+        label, u.web.sites.len(),
+        u.web.sites.first().map(|s| s.0.as_str()).unwrap_or(""),
+        u.web.add_site, u.web.save_label, u.web.native_note);
+    println!("[utility {}] shelf drop='{}' empty='{}' rows={:?}",
+        label, u.shelf.drop_label, u.shelf.empty_text, u.shelf.rows);
+    println!("[utility {}] clipboard count='{}' clear='{}' hint='{}' rows={:?}",
+        label, u.clipboard.count_text, u.clipboard.clear_label, u.clipboard.hint, u.clipboard.rows);
+    println!("[utility {}] timer chips={:?} stop='{}' text='{}'",
+        label, u.timer.chips, u.timer.stop_label, u.timer.text);
+    println!("[utility {}] reminders title='{}' sub='{}' badge={} toggle={} chips={:?} text='{}'",
+        label, u.reminders.title, u.reminders.sub, u.reminders.badge,
+        u.reminders.toggle, u.reminders.chips, u.reminders.text);
+    println!("[utility {}] water title='{}' badge={} now='{}' add='{}' schedule='{}' toggle={} sound={}",
+        label, u.water.title, u.water.badge, u.water.now_text, u.water.add_label,
+        u.water.schedule, u.water.toggle_label, u.water.sound_on);
+    for line in &u.lines {
+        println!("[utility {}] {line}", label);
+    }
 }
 
 fn self_test(frames: u32) -> i32 {
@@ -1232,9 +1280,151 @@ fn self_test(frames: u32) -> i32 {
     expect_media!(snap.media.sholat.hint.contains("Bukan jadwal resmi Kemenag"), "honest prayer-time hint");
     expect_media!(snap.media.sholat.hint.starts_with("Perkiraan astronomis (Fajr 20°, Isha 18°)."), "exact prayer hint copy");
 
+    // ---- Issue #19: deterministic utility panel walk --------------------
+    // No embedded browser, clipboard write, OS file, notification or audio
+    // device is touched. Only intents and fixture outcomes are asserted.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Utility panels A: Web/Shelf/Clipboard/Timer/Reminders/Water (fixture only)");
+    macro_rules! expect_utility {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut failures)
+        };
+    }
+
+    // 1: all six panels are implemented registry entries with exact labels.
+    for tab in [
+        PanelId::Web, PanelId::Shelf, PanelId::Clipboard,
+        PanelId::Timer, PanelId::Reminders, PanelId::Water,
+    ] {
+        let mut s = utility_self_test_state("{}", &[]);
+        s.apply(Intent::Open(OpenSource::Click));
+        s.apply(Intent::SelectTab(tab));
+        let snap = s.snapshot();
+        check_utility_step(&format!("01 panel-{}", tab.token()), &snap);
+        expect_utility!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED",
+            "utility panel must be implemented");
+        expect_utility!(snap.expanded.as_ref().unwrap().active_tab == tab,
+            "utility panel tab must be selectable");
+    }
+
+    // 2: Web default copy and http/https gated open intent.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("02 web-default", &snap);
+    let w = &snap.utility.web;
+    expect_utility!(w.sites.len() == 3 && w.sites[0].0 == "YT Music" && w.sites[0].1 == "music.youtube.com",
+        "exact default site copy");
+    expect_utility!(w.add_site == "+ Add a site" && w.save_label == "Simpan", "exact add-site form copy");
+    let s = utility_self_test_state("{}", &["WebOpen(https://www.youtube.com)", "WebAddSite(Cat|https://cat.test)"]);
+    let snap = s.snapshot();
+    check_utility_step("03 web-open", &snap);
+    expect_utility!(snap.utility.web_open_outcome == "intent-only", "open is intent only");
+    expect_utility!(snap.utility.web.sites.len() == 4 && snap.utility.web.sites[3].1 == "cat.test", "fixture site added");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("embedded_browser=false")), "no embedded browser claimed");
+    let s = utility_self_test_state("{}", &["WebOpen(file:///C:/secret)"]);
+    expect_utility!(s.snapshot().utility.web_open_outcome.contains("rejected"), "non-http URL rejected");
+
+    // 3: Shelf empty copy and fixture-backed add.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("04 shelf-default", &snap);
+    expect_utility!(snap.utility.shelf.drop_label == "Drop files here"
+        && snap.utility.shelf.empty_text == "Shelf kosong. Seret file ke area di atas.",
+        "exact shelf default copy");
+    let s = utility_self_test_state("{}", &["ShelfAdd(catatan.txt|1536|3)"]);
+    let snap = s.snapshot();
+    check_utility_step("05 shelf-add", &snap);
+    expect_utility!(snap.utility.shelf.rows[0].size == "1.5 KB" && snap.utility.shelf.rows[0].time == "3m",
+        "exact shelf row size and relative time");
+
+    // 4: Clipboard count/empty copy and the three transient feedback strings.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("06 clip-default", &snap);
+    expect_utility!(snap.utility.clipboard.count_text == "0 item" && snap.utility.clipboard.clear_label == "Clear",
+        "exact clipboard count and Clear copy");
+    const CLIP_FIXTURE: &str = r#"{"clips":[{"id":"clip-1","text":"Halo   dunia","at_age_min":2}]}"#;
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(clip-1)"]);
+    let snap = s.snapshot();
+    check_utility_step("07 clip-copy", &snap);
+    expect_utility!(snap.utility.clip_feedback == "Tersalin", "Salin feedback is exact");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_clipboard_write=false")),
+        "no real clipboard write claimed");
+    expect_utility!(snap.utility.clipboard.rows[0].text == "Halo dunia", "whitespace collapsed like working tree");
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipPaste(clip-1)"]);
+    let snap = s.snapshot();
+    check_utility_step("08 clip-paste", &snap);
+    expect_utility!(snap.utility.clip_feedback == "Ditempel", "Tempel feedback is exact");
+    expect_utility!(snap.utility.auto_pastes == 0, "no auto-paste keystroke is synthesized");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_keystroke=false")),
+        "no real Ctrl+V keystroke is synthesized");
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(missing)"]);
+    expect_utility!(s.snapshot().utility.clip_feedback == "Gagal", "failed clip action is honest");
+
+    // 5: Timer chips, deterministic countdown, pause/resume and reset.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("09 timer-default", &snap);
+    expect_utility!(snap.utility.timer.text == "Nothing running yet"
+        && snap.utility.timer.chips == vec!["1 min", "5 min", "10 min"],
+        "exact timer default copy");
+    let s = utility_self_test_state("{}", &["TimerStart(1)", "TimerTick(30)", "TimerPause", "TimerResume"]);
+    let snap = s.snapshot();
+    check_utility_step("10 timer-countdown", &snap);
+    expect_utility!(snap.utility.timer.text == "0:30 tersisa", "exact timer countdown copy");
+    let s = utility_self_test_state("{}", &["TimerStart(5)", "TimerReset"]);
+    expect_utility!(s.snapshot().utility.timer.text == "Nothing running yet", "Stop resets the timer");
+
+    // 6: Eye break reminder default, active countdown and alarm outcome.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("11 eye-default", &snap);
+    expect_utility!(snap.utility.reminders.title == "Eye break reminder"
+        && snap.utility.reminders.sub == "Istirahatkan mata secara berkala"
+        && snap.utility.reminders.badge == "Mati"
+        && snap.utility.reminders.toggle == "Off",
+        "exact eye reminder default copy");
+    let s = utility_self_test_state("{}", &["EyeSetMin(30)", "EyeTick(70)", "EyeTry"]);
+    let snap = s.snapshot();
+    check_utility_step("12 eye-active", &snap);
+    expect_utility!(snap.utility.reminders.badge == "Aktif" && snap.utility.reminders.toggle == "On",
+        "active eye badge and toggle");
+    expect_utility!(snap.utility.reminders.text == "Pengingat berikutnya dalam 28:50 · lihat jauh 20 detik.",
+        "exact eye countdown copy");
+    expect_utility!(snap.utility.eye_last.contains("Istirahatkan mata") && snap.utility.eye_last.contains("beep_hz=740"),
+        "notification and beep are outcomes only");
+    let s = utility_self_test_state("{}", &["EyeSetMin(45)", "EyeToggle"]);
+    expect_utility!(s.snapshot().utility.reminders.badge == "Mati", "eye toggle off");
+
+    // 7: Water defaults, +140 ml, steppers, Test and fixture-day reset.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("13 water-default", &snap);
+    expect_utility!(snap.utility.water.title == "Water reminder"
+        && snap.utility.water.now_text == "0 dari 2L"
+        && snap.utility.water.schedule == "14 kali sehari, sekitar 140 ml · 08.00–22.00",
+        "exact water default copy");
+    let s = utility_self_test_state("{}", &["WaterAdd", "WaterSetEnabled(true)", "WaterStep(goal+)", "WaterTest"]);
+    let snap = s.snapshot();
+    check_utility_step("14 water-add", &snap);
+    expect_utility!(snap.utility.water.now_text == "140 dari 2L" && snap.utility.water.toggle_label == "Matikan",
+        "+140 ml and activated state");
+    expect_utility!(snap.utility.water.schedule == "14 kali sehari, sekitar 160 ml · 08.00–22.00",
+        "goal stepper recomputes per-slot ml");
+    expect_utility!(snap.utility.water_last.contains("Waktunya minum") && snap.utility.water_last.contains("beep_hz=740"),
+        "water alarm is an outcome only");
+    let s = utility_self_test_state(
+        r#"{"water_ml":500,"water_day":"2026-11-21","water_enabled":true}"#,
+        &["WaterTickDay(2026-11-22)"]);
+    let snap = s.snapshot();
+    check_utility_step("15 water-day-reset", &snap);
+    expect_utility!(snap.utility.water.now_text == "0 dari 2L", "daily reset by fixture day");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("water-day|day=2026-11-22|reset=true")),
+        "daily reset recorded honestly");
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
@@ -1243,6 +1433,8 @@ fn self_test(frames: u32) -> i32 {
         println!("[PASS] Notifications: FIFO 4.2 s banner, BANNER_EXTRA widening, mini wake/return, service bar, toast parse, hint/dismissal, notice panel; notices never held in a meeting.");
         println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, no lrclib/iTunes live calls, no WebAudio/file adhan playback, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
         println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
+        println!("[PASS] Utility panels A: exact Web/Shelf/Clipboard/Timer/Reminders/Water strings, intent-only controls and fixture-day reset; no OS state fabricated.");
+        println!("[NOTE] Utility: no embedded browser or network request, no real desktop file, no real clipboard write or Ctrl+V auto-paste, no OS notification and no WebAudio/740 Hz playback in the native build.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }

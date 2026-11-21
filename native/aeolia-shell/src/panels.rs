@@ -9,9 +9,10 @@
 //!   * Today strings: `src/renderer/index.html:280-305`,
 //!     `src/renderer/panels.ts:6-89,780-810`, `src/renderer/renderer.ts:1301-1319`
 //!
-//! Native Content Parity keeps the labels/order exactly and treats every panel
-//! except Today (and the All-panels grid itself) as an honest stub. No panel in
-//! this module fabricates meeting, media, download or weather data.
+//! Native Content Parity keeps the labels/order exactly. Today, the grid,
+//! Music/Sholat and the six utility panels A (issue #19) are fixture-backed;
+//! the remaining surfaces stay honest stubs. No panel in this module fabricates
+//! meeting, media, download, weather, clipboard or file data.
 
 use crate::clock::{ClockSnapshot, DAYS_SHORT_ID, MONTHS_ID, MONTHS_SHORT_ID};
 
@@ -137,12 +138,22 @@ impl PanelId {
         matches!(self, Self::Panels | Self::Settings)
     }
 
-    /// Today, the All-panels grid, and (since issue #18) the Music and Sholat
-    /// panels are real fixture-backed native panels. Everything else remains
-    /// an honest stub; Settings is owned by ticket #14.
+    /// Real fixture-backed native panels: Today, the All-panels grid, Music
+    /// and Sholat (issue #18), plus Web, Shelf, Clipboard, Timer, Reminders and
+    /// Water (issue #19). Everything else stays an honest stub; Settings is a
+    /// pinned surface owned by ticket #14.
     pub fn native_status(self) -> &'static str {
         match self {
-            Self::Today | Self::Panels | Self::Music | Self::Sholat => "IMPLEMENTED",
+            Self::Today
+            | Self::Panels
+            | Self::Music
+            | Self::Sholat
+            | Self::Web
+            | Self::Shelf
+            | Self::Clipboard
+            | Self::Timer
+            | Self::Reminders
+            | Self::Water => "IMPLEMENTED",
             _ => "STUB",
         }
     }
@@ -163,6 +174,13 @@ impl PanelId {
             Self::Music => 9 * LINE,               // 162
             // Sholat: sky + five prayer rows + city/date + hint.
             Self::Sholat => 7 * LINE,              // 126
+            // Issue #19 utility panels: deterministic logical content rows.
+            Self::Web => 6 * LINE,                 // 108 (3 sites + add + form)
+            Self::Shelf => 5 * LINE,               // 90 (drop zone + rows)
+            Self::Clipboard => 6 * LINE,           // 108 (head + hint + rows)
+            Self::Timer => 4 * LINE,               // 72 (chips + status)
+            Self::Reminders => 9 * LINE,           // 162 (head + chips + actions + countdown)
+            Self::Water => 12 * LINE,              // 216 (head + track + schedule + 4 steppers + actions)
             _ => 3 * LINE,                         // 54 (honest stub)
         }
     }
@@ -370,16 +388,29 @@ mod tests {
     }
 
     #[test]
-    fn implemented_panels_are_today_grid_music_and_sholat() {
+    fn implemented_panels_include_all_six_utility_panels() {
         for id in TABS {
-            if matches!(id, PanelId::Today | PanelId::Music | PanelId::Sholat) {
-                assert_eq!(id.native_status(), "IMPLEMENTED");
-            } else {
-                assert_eq!(id.native_status(), "STUB");
-            }
+            let implemented = matches!(
+                id,
+                PanelId::Today
+                    | PanelId::Music
+                    | PanelId::Sholat
+                    | PanelId::Web
+                    | PanelId::Shelf
+                    | PanelId::Clipboard
+                    | PanelId::Timer
+                    | PanelId::Reminders
+                    | PanelId::Water
+            );
+            assert_eq!(
+                id.native_status(),
+                if implemented { "IMPLEMENTED" } else { "STUB" },
+                "status for {}",
+                id.token()
+            );
         }
         assert_eq!(PanelId::Panels.native_status(), "IMPLEMENTED");
-        assert!(stub_text(PanelId::Web).contains("not implemented in the native build yet"));
+        assert!(stub_text(PanelId::Deck).contains("not implemented in the native build yet"));
     }
 
     #[test]
@@ -413,6 +444,12 @@ mod tests {
         assert_eq!(PanelId::Panels.measured_content_height(), 144);
         assert_eq!(PanelId::Music.measured_content_height(), 162);
         assert_eq!(PanelId::Sholat.measured_content_height(), 126);
-        assert_eq!(PanelId::Web.measured_content_height(), 54);
+        assert_eq!(PanelId::Web.measured_content_height(), 108);
+        assert_eq!(PanelId::Shelf.measured_content_height(), 90);
+        assert_eq!(PanelId::Clipboard.measured_content_height(), 108);
+        assert_eq!(PanelId::Timer.measured_content_height(), 72);
+        assert_eq!(PanelId::Reminders.measured_content_height(), 162);
+        assert_eq!(PanelId::Water.measured_content_height(), 216);
+        assert_eq!(PanelId::Deck.measured_content_height(), 54);
     }
 }
