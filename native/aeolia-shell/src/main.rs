@@ -19,6 +19,7 @@ mod expanded_ui;
 mod geometry;
 mod golden;
 mod host;
+mod media;
 mod notifications;
 mod panels;
 mod pill_content;
@@ -267,6 +268,61 @@ fn expect_notice(ok: bool, message: &str, failures: &mut i32) {
         eprintln!("[notice] FAIL {message}");
         *failures += 1;
     }
+}
+
+/// Parse an inline media fixture for the self-test. Missing fields resolve to
+/// the honest inert defaults (no detected media, no live network).
+fn media_fixture(json: &str) -> crate::media::MediaFixture {
+    serde_json::from_str(json).expect("inline media fixture must parse")
+}
+
+/// Fresh canonical state with injected media fixture and deterministic intents.
+/// No OS window list, HTTP request or audio device is touched.
+fn media_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_media_fixture(&media_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test media intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable media/lyrics/colors/adhan state plus both panel
+/// string sets for one deterministic step (issue #18).
+fn check_media_step(label: &str, snapshot: &app_state::FrameSnapshot) {
+    let m = &snapshot.media;
+    println!(
+        "[media {}] title='{}' playing={} smtc={} fallback='{}'/'{}'",
+        label, m.media_title, m.media_playing, m.smtc_available, m.fallback_title, m.fallback_sub
+    );
+    println!(
+        "[media {}] lyric text='{}' at={:.2} total={:.2} state={} play={} rate={} lines={} kind={}",
+        label, m.lyric_text, m.lyric_at, m.lyric_total, m.lyric_state, m.lyric_play_label,
+        m.lyric_rate, m.lrc_lines, m.lrc_kind
+    );
+    println!(
+        "[media {}] colors source={} gradient={} palette={:?}",
+        label, m.palette_source, m.gradient, m.palette
+    );
+    println!(
+        "[media {}] adhan outcome={} notify='{}' pill='{}'",
+        label, m.adhan_outcome, m.adhan_notify, snapshot.pill.media.base_title
+    );
+    for line in &m.lines {
+        println!("[media {}] {line}", label);
+    }
+    println!("[media {}] music title='{}' sub='{}' time={}/{} meta='{}' state={} play={} rate={}",
+        label, m.music.title, m.music.sub, m.music.time_cur, m.music.time_end,
+        m.music.lyric_meta, m.music.lyric_state, m.music.lyric_play, m.music.rate);
+    println!("[media {}] sholat city={} next={}/{} countdown='{}' moon={} times={:?} hint='{}'",
+        label, m.sholat.city, m.sholat.next_name, m.sholat.next_time,
+        m.sholat.countdown, m.sholat.moon, m.sholat.times, m.sholat.hint);
 }
 
 fn self_test(frames: u32) -> i32 {
@@ -920,6 +976,11 @@ fn self_test(frames: u32) -> i32 {
             expect_notice($ok, $message, &mut failures)
         };
     }
+    macro_rules! expect_media {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut failures)
+        };
+    }
 
     // 1: notifier arrival. Both rows parse, the newest notice heads the panel
     // while the oldest heads the FIFO banner. The meeting must NOT hold them.
@@ -1053,16 +1114,134 @@ fn self_test(frames: u32) -> i32 {
         "meeting call animation is 2.4 s"
     );
 
+    // ---- Issue #18: media, lyrics, colors, adhan and both panels --------
+    println!("------------------------------------------------------------");
+    println!("[self-test] Media: title -> LRC -> colors -> adhan -> Music/Sholat panels (fixture only)");
+    expect_media!(true, "media section entered");
+
+    const MEDIA_WINDOWS: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}]}"#;
+    // 1: window-title detection; the same state feeds the Pill marquee and
+    // both panels. No SMTC source is claimed.
+    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia"]);
+    check_media_step("01 title", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.media_title == "Lagu - Artis" && m.media_playing, "fixture window-title detection");
+    expect_media!(!m.smtc_available, "never claim an SMTC source");
+    expect_media!(s.snapshot().pill.media.base_title == "Lagu - Artis", "Pill marquee consumes same media state");
+
+    // 2: no window title and no player -> honest title-derived fallback.
+    let s = media_self_test_state(r#"{"windows":[]}"#, &["PollMedia"]);
+    check_media_step("02 fallback", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(!m.media_playing && m.media_title.is_empty(), "no media is not fabricated");
+    expect_media!(m.fallback_title == "Tidak ada lagu" && m.fallback_sub == "Putar musik di pemutar mana pun",
+        "exact title-derived fallback copy");
+
+    // 3: synced LRC fixture -> parse + auto-start without the Mulai click.
+    const LRC_FIXTURE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"get":{"synced_lyrics":"[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"}}}"#;
+    let s = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
+    check_media_step("03 lrc", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.lrc_lines == 3 && m.lrc_kind == "LRC", "LRC parse line count and kind");
+    expect_media!(m.lyric_total == 5.0, "lyric total is the final timestamp");
+    expect_media!(m.lyric_text == "Satu" && m.lyric_state == "Berputar", "auto-LRC starts the timeline");
+    expect_media!(m.music.title == "Artis" && m.music.sub == "Lagu", "Music panel track copy");
+    expect_media!(m.music.lyric_meta == "3 baris · LRC" && m.music.rate == "1,0×", "Music panel lyric copy");
+
+    // 4: offset and speed applied live to the deterministic progress clock.
+    let s = media_self_test_state(LRC_FIXTURE, &[
+        "PollMedia", "FetchLyrics", "SetFloat(lyricsSpeed,1.5)",
+        "SetFloat(lyricsOffsetSec,-2)", "LyricTick(2500)",
+    ]);
+    check_media_step("04 offset-speed", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!((m.lyric_at - 1.75).abs() < 0.01, "speed 1.5 and offset -2 applied to progress");
+    expect_media!(m.lyric_rate == "1,5×", "rate copy uses Indonesian comma");
+
+    // 5: missing network and malformed lyrics report honestly; manual LRC
+    // from Settings is the only remaining source.
+    const OFFLINE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"network_available":false,"get":{"synced_lyrics":"no timestamp here"}}}"#;
+    let s = media_self_test_state(OFFLINE, &["PollMedia", "FetchLyrics"]);
+    check_media_step("05 offline", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.lines.iter().any(|l| l.contains("error=true")), "offline fetch is honest");
+    expect_media!(m.music.lyric_meta == "Belum ada lirik", "no invented lyric lines");
+
+    // 6: iTunes fixture search -> decoded palette -> documented deep hex.
+    const ITUNES: &str = r##"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"colors":{"search_results":[{"track_name":"Lagu","artwork_url_100":"https://is1.example/abc/100x100bb.jpg"}],"artwork_colors":["#808080","#808080","#808080"]}}"##;
+    let s = media_self_test_state(ITUNES, &["PollMedia", "FetchColors"]);
+    check_media_step("06 colors-itunes", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.palette_source == "itunes" && m.palette.is_some(), "iTunes fixture palette");
+    expect_media!(m.lines.iter().any(|l| l.contains("300x300bb.jpg")), "artwork upgrade recorded");
+
+    // 7: no artwork -> deterministic g0..g5 fallback palette, exact hex.
+    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia", "FetchColors"]);
+    check_media_step("07 colors-fallback", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.palette_source == "fallback" && m.gradient == "g5", "deterministic g0 fallback");
+    let p = m.palette.as_ref().expect("fallback palette");
+    expect_media!(p.c1 == "#2a7a7a" && p.c2 == "#1f4278" && p.c3 == "#101f38", "exact g0 hex values");
+
+    // 8: adhan trigger outcomes with honest audio-support state.
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#,
+        &["SetBool(adhanEnabled,true)", "AdhanTrigger(Dzuhur)"]);
+    check_media_step("08 adhan-beep", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "beep", "no file -> 740 Hz beep");
+    expect_media!(s.snapshot().media.adhan_notify == "Dzuhur sudah masuk.", "exact worship notice copy");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
+        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)", "AdhanTrigger(Subuh)",
+    ]);
+    check_media_step("09 adhan-file", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "file", "Fajr recitation with file");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
+        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)",
+        "SetBool(adhanFajr,false)", "AdhanTrigger(Subuh)",
+    ]);
+    check_media_step("10 adhan-fajr-optout", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "beep", "Fajr opt-out uses short beep");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#, &["AdhanTrigger(Dzuhur)"]);
+    check_media_step("11 adhan-disabled", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "disabled", "adhan disabled by default");
+    let s = media_self_test_state("{}", &["BeepTest"]);
+    check_media_step("12 beep-test", &s.snapshot());
+    expect_media!(s.snapshot().media.lines.iter().any(|l| l.contains("tone_hz=660")), "660 Hz speaker test");
+
+    // 9: both panels are real fixture-backed registry entries with exact copy.
+    let mut panels_state = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
+    panels_state.apply(Intent::Open(OpenSource::Click));
+    panels_state.apply(Intent::SelectTab(PanelId::Music));
+    let snap = panels_state.snapshot();
+    check_media_step("13 panel-music", &snap);
+    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Music panel implemented");
+    expect_media!(snap.media.music.title == "Artis" && snap.media.music.sub == "Lagu", "Music panel track");
+    let mut panels_state = media_self_test_state("{}", &[]);
+    panels_state.apply(Intent::Open(OpenSource::Click));
+    panels_state.apply(Intent::SelectTab(PanelId::Sholat));
+    let snap = panels_state.snapshot();
+    check_media_step("14 panel-sholat", &snap);
+    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Sholat panel implemented");
+    expect_media!(snap.media.sholat.city == "Jakarta" && snap.media.sholat.times.len() == 5, "five Jakarta prayer rows");
+    expect_media!(snap.media.sholat.hint.contains("Bukan jadwal resmi Kemenag"), "honest prayer-time hint");
+    expect_media!(snap.media.sholat.hint.starts_with("Perkiraan astronomis (Fajr 20°, Isha 18°)."), "exact prayer hint copy");
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks + 12 notification steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
-        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (27 + 27 existing + 8 notification rows = 62).");
+        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
         println!("[PASS] Each Settings page: exact default strings, real intent change, persist/reload, post-change fingerprint.");
         println!("[PASS] Pill content: battery, modes, bar order, greeting, media marquee, mic/cam, meeting + chat grace.");
         println!("[PASS] Notifications: FIFO 4.2 s banner, BANNER_EXTRA widening, mini wake/return, service bar, toast parse, hint/dismissal, notice panel; notices never held in a meeting.");
-        println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
+        println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, no lrclib/iTunes live calls, no WebAudio/file adhan playback, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
         println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");

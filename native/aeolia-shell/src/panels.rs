@@ -137,11 +137,12 @@ impl PanelId {
         matches!(self, Self::Panels | Self::Settings)
     }
 
-    /// Only Today and the All-panels grid are real panels in this ticket.
-    /// Everything else is an honest stub; Settings is owned by ticket #14.
+    /// Today, the All-panels grid, and (since issue #18) the Music and Sholat
+    /// panels are real fixture-backed native panels. Everything else remains
+    /// an honest stub; Settings is owned by ticket #14.
     pub fn native_status(self) -> &'static str {
         match self {
-            Self::Today | Self::Panels => "IMPLEMENTED",
+            Self::Today | Self::Panels | Self::Music | Self::Sholat => "IMPLEMENTED",
             _ => "STUB",
         }
     }
@@ -158,6 +159,10 @@ impl PanelId {
         match self {
             Self::Today => 6 * CAL_ROW + 6 * LINE, // 204
             Self::Panels => 8 * LINE,              // 144
+            // Music: card + lyrics head + four lyric rows + controls + hint.
+            Self::Music => 9 * LINE,               // 162
+            // Sholat: sky + five prayer rows + city/date + hint.
+            Self::Sholat => 7 * LINE,              // 126
             _ => 3 * LINE,                         // 54 (honest stub)
         }
     }
@@ -365,9 +370,9 @@ mod tests {
     }
 
     #[test]
-    fn only_today_and_grid_are_implemented() {
+    fn implemented_panels_are_today_grid_music_and_sholat() {
         for id in TABS {
-            if id == PanelId::Today {
+            if matches!(id, PanelId::Today | PanelId::Music | PanelId::Sholat) {
                 assert_eq!(id.native_status(), "IMPLEMENTED");
             } else {
                 assert_eq!(id.native_status(), "STUB");
@@ -406,6 +411,8 @@ mod tests {
     fn measured_heights_are_content_derived() {
         assert_eq!(PanelId::Today.measured_content_height(), 204);
         assert_eq!(PanelId::Panels.measured_content_height(), 144);
+        assert_eq!(PanelId::Music.measured_content_height(), 162);
+        assert_eq!(PanelId::Sholat.measured_content_height(), 126);
         assert_eq!(PanelId::Web.measured_content_height(), 54);
     }
 }
