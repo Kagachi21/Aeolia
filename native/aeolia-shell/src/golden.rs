@@ -20,12 +20,13 @@
 //! on a wrong string, a wrong state outcome, a wrong geometry outcome, or a
 //! malformed fixture; unit tests prove all four with synthetic in-memory data.
 
-use crate::app_state::IslandMode;
+use crate::app_state::{AppState, Intent};
 use crate::clock::{self, ClockSnapshot};
 use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
 };
+use crate::panels;
 use serde::{Deserialize, Serialize};
 
 /// Schema version enforced by the harness. Later contract changes must bump
@@ -93,6 +94,18 @@ pub struct RowFixture {
     pub settings: SettingsFixture,
     pub monitor: MonitorFixture,
     pub dpi_scale: f64,
+    /// Deterministic interaction sequence applied before evaluation. Empty
+    /// for the original Pill clock rows, so their verdict is unchanged.
+    #[serde(default)]
+    pub interaction: InteractionFixture,
+}
+
+/// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
+/// an unknown token is a row failure, never a silent no-op.
+#[derive(Clone, Debug, Deserialize, Default)]
+pub struct InteractionFixture {
+    #[serde(default)]
+    pub intents: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -149,6 +162,42 @@ pub struct RowExpected {
     pub egui: String,
     pub logical_rect: RectFixture,
     pub physical_rect: RectFixture,
+    // ---- Optional issue #13 assertions (v1 schema stays compatible) ----
+    #[serde(default)]
+    pub active_tab: Option<String>,
+    #[serde(default)]
+    pub persisted_last_tab: Option<String>,
+    /// egui state after each applied intent, in order. Proves gating across a
+    /// transition rather than at a single frozen frame.
+    #[serde(default)]
+    pub egui_sequence: Option<Vec<String>>,
+    #[serde(default)]
+    pub panel_status: Option<String>,
+    #[serde(default)]
+    pub stub_text: Option<String>,
+    #[serde(default)]
+    pub tab_strip_labels: Option<Vec<String>>,
+    #[serde(default)]
+    pub grid_labels: Option<Vec<String>>,
+    #[serde(default)]
+    pub open_source: Option<String>,
+    #[serde(default)]
+    pub today_strings: Option<TodayStringsExpected>,
+}
+
+/// Exact Today strings asserted by the fixture-backed panel row.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct TodayStringsExpected {
+    pub cal_date: String,
+    pub cal_city: String,
+    pub cal_month: String,
+    pub week_header: String,
+    pub holiday_agenda: String,
+    pub task_count: String,
+    pub tasks_empty: String,
+    pub weather: String,
+    pub next_event: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -297,7 +346,8 @@ pub fn to_json(report: &MatrixReport) -> String {
     serde_json::to_string_pretty(report).expect("MatrixReport must serialize")
 }
 
-/// Recompute and assert one row.
+/// Recompute and assert one row. The same pure modules the runtime uses
+/// decide every value: no fixture supplies an answer directly.
 pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     let mut failures = Vec::new();
     let settings = crate::geometry::GeometrySettings {
@@ -312,16 +362,29 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     let monitor: MonitorRect = row.fixture.monitor.into();
     let snap: ClockSnapshot = row.fixture.clock.into();
 
+    // Apply the deterministic interaction sequence to canonical state. The
+    // original Pill rows have no intents and therefore stay exactly Pill.
+    let mut state = AppState::with_fixture(settings, monitor, row.fixture.dpi_scale, vec![snap]);
+    let mut egui_sequence = Vec::new();
+    for token in &row.fixture.interaction.intents {
+        match Intent::parse(token) {
+            Some(intent) => {
+                state.apply(intent);
+                egui_sequence.push(if state.mode.egui_input() { "MOUNTED" } else { "SKIPPED" }.to_string());
+            }
+            None => failures.push(format!("interaction: unknown intent '{token}'")),
+        }
+    }
+
+    let snapshot = state.snapshot();
+    let mode = snapshot.mode;
     let clock_text = clock::format_clock(&snap);
     let date_text = clock::format_date(&snap);
-    let logical = RectFixture::from(crate::geometry::pill_bounds(&settings, monitor));
+    let logical = RectFixture::from(snapshot.logical_rect);
     let physical = RectFixture::from(logical_to_physical(
-        crate::geometry::pill_bounds(&settings, monitor),
+        snapshot.logical_rect,
         row.fixture.dpi_scale,
     ));
-
-    // This ticket's runtime only produces Pill frames.
-    let mode = IslandMode::Pill;
     let egui = if mode.egui_input() { "MOUNTED" } else { "SKIPPED" };
 
     if clock_text != row.expected.clock_text {
@@ -360,6 +423,78 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
             "physical_rect: expected {:?}, got {:?}",
             row.expected.physical_rect, physical
         ));
+    }
+
+    // ---- Optional issue #13 assertions ----
+    if let Some(expected) = &row.expected.active_tab {
+        let got = state.active_tab.token();
+        if got != expected {
+            failures.push(format!("active_tab: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.persisted_last_tab {
+        let got = state.persisted_last_tab.token();
+        if got != expected {
+            failures.push(format!("persisted_last_tab: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.egui_sequence {
+        if &egui_sequence != expected {
+            failures.push(format!(
+                "egui_sequence: expected {:?}, got {:?}",
+                expected, egui_sequence
+            ));
+        }
+    }
+    if let Some(expected) = &row.expected.panel_status {
+        let got = state.active_tab.native_status();
+        if got != expected {
+            failures.push(format!("panel_status: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.stub_text {
+        let got = panels::stub_text(state.active_tab);
+        if &got != expected {
+            failures.push(format!("stub_text: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.tab_strip_labels {
+        let got: Vec<String> = panels::default_tab_labels()
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        if &got != expected {
+            failures.push(format!("tab_strip_labels: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.grid_labels {
+        let got: Vec<String> = panels::grid_labels().into_iter().map(str::to_string).collect();
+        if &got != expected {
+            failures.push(format!("grid_labels: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.open_source {
+        let got = state.last_open_source.label();
+        if got != expected {
+            failures.push(format!("open_source: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.today_strings {
+        let today = panels::build_today(&snap, state.city, state.task_count);
+        let got = TodayStringsExpected {
+            cal_date: today.cal_date,
+            cal_city: today.cal_city,
+            cal_month: today.cal_month,
+            week_header: today.week_header,
+            holiday_agenda: today.holiday_agenda,
+            task_count: today.task_count,
+            tasks_empty: today.tasks_empty,
+            weather: today.weather,
+            next_event: today.next_event,
+        };
+        if &got != expected {
+            failures.push(format!("today_strings: expected {:?}, got {:?}", expected, got));
+        }
     }
 
     RowResult { id: row.id.clone(), failures }
@@ -472,6 +607,45 @@ mod tests {
         let result = evaluate_row(&row);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("click_through")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_wrong_expanded_tab_outcome() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["Open".into(), "SelectTab(today)".into()];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.active_tab = Some("web".into());
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("active_tab")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_today_strings() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["Open".into(), "SelectTab(today)".into()];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        let mut strings = TodayStringsExpected::default();
+        strings.cal_date = "Sab, 22 November 2026".into(); // one day off
+        row.expected.today_strings = Some(strings);
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("today_strings")));
+    }
+
+    #[test]
+    fn golden_probe_rejects_an_unknown_interaction_intent() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["Explode".into()];
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("unknown intent")));
     }
 
     #[test]

@@ -1,14 +1,16 @@
-//! Canonical `AppState` for the native runtime (issue #11, ADR-0005).
+//! Canonical `AppState` for the native runtime (issues #11/#12/#13, ADR-0005).
 //!
 //! One process owns one `AppState`. It is the only module that mutates island
 //! state, settings, geometry inputs and the clock. Renderers receive an
 //! immutable `FrameSnapshot` and never own canonical state; the render host
-//! holds only GPU resources plus its own immutable size.
+//! holds only GPU resources plus its own immutable size. In Expanded Mode the
+//! egui UI reports interaction intents back here; it never writes state.
 
 use crate::clock::{self, ClockSnapshot};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
+use crate::panels::{self, PanelId, TodayContent};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IslandMode {
@@ -28,16 +30,92 @@ impl IslandMode {
     /// `src-tauri/src/events.rs:100-106`, ADR-0007): click-through is gated on
     /// the `mini` state only, so Pill and Expanded receive mouse events and the
     /// Pill body is the click-to-open target. Mini/notch behavior is out of
-    /// scope for ticket #11, so no implemented mode is click-through.
+    /// scope, so no implemented mode is click-through.
     pub fn click_through(self) -> bool {
         false
     }
 
     /// egui is mounted ONLY in Expanded Mode (ADR-0005). Pill does not feed it
-    /// input, regardless of click-through.
+    /// input or draw it, regardless of click-through.
     pub fn egui_input(self) -> bool {
         matches!(self, IslandMode::Expanded)
     }
+}
+
+/// How Expanded Mode was opened. The hotkey variant is a clearly marked stub
+/// for a later OS-integration ticket; click and hover timer are real Win32
+/// paths wired in `shell.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenSource {
+    Click,
+    HoverTimer,
+    HotkeyStub,
+}
+
+impl OpenSource {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Click => "click",
+            Self::HoverTimer => "hover-timer",
+            Self::HotkeyStub => "hotkey-stub",
+        }
+    }
+}
+
+/// The only interaction vocabulary the canonical state accepts. egui and the
+/// Win32 shell report intents; `AppState::apply` is the sole mutator.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Intent {
+    Open(OpenSource),
+    Close,
+    SelectTab(PanelId),
+}
+
+impl Intent {
+    /// Parse the deterministic intents used by `--self-test` and the Golden
+    /// Matrix fixture. Kept deliberately small and machine-readable.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "Open" | "Open(click)" => Some(Self::Open(OpenSource::Click)),
+            "Open(hover)" => Some(Self::Open(OpenSource::HoverTimer)),
+            "Open(hotkey)" => Some(Self::Open(OpenSource::HotkeyStub)),
+            "Close" | "Escape" => Some(Self::Close),
+            _ => value
+                .strip_prefix("SelectTab(")
+                .and_then(|rest| rest.strip_suffix(')'))
+                .map(|token| Self::SelectTab(PanelId::parse(token))),
+        }
+    }
+
+    pub fn label(&self) -> String {
+        match self {
+            Self::Open(source) => format!("Open({})", source.label()),
+            Self::Close => "Close".to_string(),
+            Self::SelectTab(id) => format!("SelectTab({})", id.token()),
+        }
+    }
+}
+
+/// Minimal Win32 → egui input events. The shell queues them; the render host
+/// converts them to `egui::Event`s only while Expanded Mode is active.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InputEvent {
+    PointerMoved { x: f32, y: f32 },
+    PointerButton { pressed: bool, x: f32, y: f32 },
+    KeyEscape,
+}
+
+/// Immutable Expanded Mode view handed to the egui renderer and probes.
+#[derive(Clone, Debug)]
+pub struct ExpandedSnapshot {
+    pub active_tab: PanelId,
+    pub persisted_last_tab: PanelId,
+    pub open_source: OpenSource,
+    pub visible_tabs: Vec<PanelId>,
+    pub today: TodayContent,
+    pub active_status: &'static str,
+    pub active_stub: String,
+    pub measured_content_height: i64,
 }
 
 /// Where the clock reading comes from. Live mode is the production path;
@@ -61,11 +139,13 @@ pub struct FrameSnapshot {
     pub dpi_scale: f64,
     pub logical_rect: LogicalRect,
     pub physical_rect: PhysicalRect,
+    /// `None` in Pill: egui has nothing to draw and receives no input.
+    pub expanded: Option<ExpandedSnapshot>,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
-        format!(
+        let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
              clock={} date={}",
             self.frame,
@@ -75,7 +155,19 @@ impl FrameSnapshot {
             if self.mode.egui_input() { "MOUNTED" } else { "SKIPPED" },
             self.clock_text,
             self.date_text,
-        )
+        );
+        match &self.expanded {
+            Some(e) => format!(
+                "{} tab={} last_tab={} open={} status={} height={}",
+                base,
+                e.active_tab.token(),
+                e.persisted_last_tab.token(),
+                e.open_source.label(),
+                e.active_status,
+                e.measured_content_height,
+            ),
+            None => base,
+        }
     }
 
     pub fn geometry_line(&self) -> String {
@@ -107,6 +199,16 @@ pub struct AppState {
     pub dpi_scale: f64,
     pub clock: ClockSnapshot,
     clock_source: ClockSource,
+    /// Current panel in Expanded Mode. Persists across close/open so it can
+    /// be restored, mirroring the working-tree `lastTab` contract.
+    pub active_tab: PanelId,
+    pub persisted_last_tab: PanelId,
+    pub last_open_source: OpenSource,
+    /// Fixture-backed task count. No live task data is fabricated.
+    pub task_count: usize,
+    /// Working-tree default `prayerCity` (`src/main/settings.ts`), used by the
+    /// Today city caption. No live weather data is read.
+    pub city: &'static str,
 }
 
 impl Default for AppState {
@@ -119,6 +221,11 @@ impl Default for AppState {
             dpi_scale: 1.0,
             clock: clock::now(),
             clock_source: ClockSource::Live,
+            active_tab: PanelId::Web,
+            persisted_last_tab: PanelId::Web,
+            last_open_source: OpenSource::Click,
+            task_count: 0,
+            city: "Jakarta",
         }
     }
 }
@@ -140,6 +247,7 @@ impl AppState {
             dpi_scale,
             clock,
             clock_source: ClockSource::Fixed(fixtures),
+            ..Self::default()
         }
     }
 
@@ -155,10 +263,64 @@ impl AppState {
         };
     }
 
+    /// Apply one interaction intent. This is the deterministic state-transition
+    /// hook the self-test, Golden Matrix, egui UI and Win32 shell all use.
+    pub fn apply(&mut self, intent: Intent) {
+        match intent {
+            Intent::Open(source) => {
+                self.mode = IslandMode::Expanded;
+                self.last_open_source = source;
+                // Restore lastTab on open (`src/renderer/renderer.ts:1349`).
+                self.active_tab = self.persisted_last_tab;
+            }
+            Intent::Close => {
+                self.mode = IslandMode::Pill;
+                // active_tab and persisted_last_tab deliberately survive close.
+            }
+            Intent::SelectTab(id) => {
+                if self.mode == IslandMode::Expanded {
+                    self.active_tab = id;
+                    // Only real tabs are persisted; pinned grid/Settings are
+                    // not (`activate()`: `TABS.includes(target)`).
+                    if !id.is_pinned() {
+                        self.persisted_last_tab = id;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Current logical rectangle: measured Expanded card or Pill.
+    pub fn logical_rect(&self) -> LogicalRect {
+        match self.mode {
+            IslandMode::Pill => crate::geometry::pill_bounds(&self.settings, self.monitor),
+            IslandMode::Expanded => crate::geometry::expanded_bounds(
+                &self.settings,
+                self.monitor,
+                self.active_tab.measured_content_height(),
+            ),
+        }
+    }
+
     /// Produce an immutable snapshot. Renderers get only this value.
     pub fn snapshot(&self) -> FrameSnapshot {
-        let logical_rect = crate::geometry::pill_bounds(&self.settings, self.monitor);
+        let logical_rect = self.logical_rect();
         let physical_rect = logical_to_physical(logical_rect, self.dpi_scale);
+        let expanded = if self.mode.egui_input() {
+            let active = self.active_tab;
+            Some(ExpandedSnapshot {
+                active_tab: active,
+                persisted_last_tab: self.persisted_last_tab,
+                open_source: self.last_open_source,
+                visible_tabs: panels::DEFAULT_VISIBLE_TABS.to_vec(),
+                today: panels::build_today(&self.clock, self.city, self.task_count),
+                active_status: active.native_status(),
+                active_stub: panels::stub_text(active),
+                measured_content_height: active.measured_content_height(),
+            })
+        } else {
+            None
+        };
         FrameSnapshot {
             frame: self.frame,
             mode: self.mode,
@@ -169,6 +331,7 @@ impl AppState {
             dpi_scale: self.dpi_scale,
             logical_rect,
             physical_rect,
+            expanded,
         }
     }
 }
@@ -181,6 +344,15 @@ mod tests {
         ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }
     }
 
+    fn state() -> AppState {
+        AppState::with_fixture(
+            GeometrySettings::default(),
+            MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
+            1.0,
+            vec![fixture()],
+        )
+    }
+
     #[test]
     fn mode_contract_pill_and_expanded_are_not_click_through_and_only_expanded_uses_egui() {
         assert!(!IslandMode::Pill.click_through());
@@ -191,17 +363,13 @@ mod tests {
 
     #[test]
     fn initial_state_is_pill_without_click_through_or_egui_input() {
-        let state = AppState::with_fixture(
-            GeometrySettings::default(),
-            MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
-            1.0,
-            vec![fixture()],
-        );
+        let state = state();
         assert_eq!(state.mode, IslandMode::Pill);
         assert!(!state.mode.click_through());
         assert!(!state.mode.egui_input());
         assert_eq!(state.snapshot().clock_text, "09:41");
         assert_eq!(state.snapshot().date_text, "21 Nov");
+        assert!(state.snapshot().expanded.is_none());
     }
 
     #[test]
@@ -221,5 +389,57 @@ mod tests {
         let snap = state.snapshot();
         assert_eq!(snap.logical_rect.width, 150);
         assert_eq!(snap.logical_rect.height, 36);
+    }
+
+    #[test]
+    fn open_close_tab_switch_and_last_tab_restore() {
+        let mut state = state();
+        state.apply(Intent::Open(OpenSource::Click));
+        assert_eq!(state.mode, IslandMode::Expanded);
+        assert_eq!(state.active_tab, PanelId::Web); // default lastTab
+        assert_eq!(state.last_open_source, OpenSource::Click);
+
+        state.apply(Intent::SelectTab(PanelId::Today));
+        assert_eq!(state.persisted_last_tab, PanelId::Today);
+        state.apply(Intent::SelectTab(PanelId::Panels));
+        assert_eq!(state.active_tab, PanelId::Panels);
+        assert_eq!(state.persisted_last_tab, PanelId::Today); // pinned not persisted
+
+        state.apply(Intent::Close);
+        assert_eq!(state.mode, IslandMode::Pill);
+        assert!(state.snapshot().expanded.is_none());
+
+        state.apply(Intent::Open(OpenSource::HoverTimer));
+        assert_eq!(state.active_tab, PanelId::Today); // restored
+        assert_eq!(state.last_open_source, OpenSource::HoverTimer);
+    }
+
+    #[test]
+    fn expanded_snapshot_is_immutable_and_content_measured() {
+        let mut state = state();
+        state.apply(Intent::Open(OpenSource::Click));
+        state.apply(Intent::SelectTab(PanelId::Today));
+        let snap = state.snapshot();
+        let e = snap.expanded.as_ref().expect("expanded snapshot");
+        assert_eq!(e.active_tab, PanelId::Today);
+        assert_eq!(e.active_status, "IMPLEMENTED");
+        assert_eq!(e.measured_content_height, 204);
+        assert_eq!(e.today.cal_date, "Sab, 21 November 2026");
+        assert_eq!(snap.logical_rect.width, 360);
+        assert_eq!(snap.logical_rect.height, 242);
+    }
+
+    #[test]
+    fn intent_parser_covers_all_deterministic_transitions() {
+        assert_eq!(Intent::parse("Open"), Some(Intent::Open(OpenSource::Click)));
+        assert_eq!(Intent::parse("Open(hover)"), Some(Intent::Open(OpenSource::HoverTimer)));
+        assert_eq!(Intent::parse("Open(hotkey)"), Some(Intent::Open(OpenSource::HotkeyStub)));
+        assert_eq!(Intent::parse("Close"), Some(Intent::Close));
+        assert_eq!(Intent::parse("Escape"), Some(Intent::Close));
+        assert_eq!(
+            Intent::parse("SelectTab(today)"),
+            Some(Intent::SelectTab(PanelId::Today))
+        );
+        assert_eq!(Intent::parse("nonsense"), None);
     }
 }

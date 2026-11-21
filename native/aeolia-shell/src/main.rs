@@ -1,42 +1,50 @@
-//! Native shell and clock Pill (issues #11/#12).
+//! Native shell and island (issues #11/#12/#13).
 //!
-//!   cargo run -- --self-test [--frames N]   # deterministic Pill self-test
+//!   cargo run -- --self-test [--frames N]   # deterministic transition self-test
 //!   cargo run -- --matrix                    # pure Golden Matrix probe, no window
 //!   cargo run -- --matrix --json             # machine-readable report on stdout
 //!   cargo run -- --matrix --json-out <path>  # machine-readable report to file
 //!   cargo run -- --matrix --fixture <path>   # probe an alternate fixture
-//!   cargo run                                # live Pill with a message loop
+//!   cargo run                                # live island with a message loop
 //!
 //! No Electron, WebView2, or Tauri runtime is linked or started. One process
-//! owns one AppState; the render host receives immutable frame snapshots.
-//! The `--matrix` path touches no Win32/GPU/network resource: it evaluates the
-//! fixture against the same pure modules and exits nonzero on any mismatch.
+//! owns one AppState; the render host receives immutable frame snapshots and
+//! reports interaction intents back. The `--matrix` path touches no Win32/GPU/
+//! network resource: it evaluates the fixture against the same pure modules
+//! and exits nonzero on any mismatch.
 
 mod app_state;
 mod clock;
+mod expanded_ui;
 mod geometry;
 mod golden;
 mod host;
+mod panels;
 mod shell;
 
-use app_state::{AppState, IslandMode};
+use app_state::{AppState, Intent, IslandMode, OpenSource};
 use clock::ClockSnapshot;
 use geometry::{GeometrySettings, IslandPosition, IslandScale, IslandStyle, MonitorRect};
 use host::RenderHost;
+use panels::PanelId;
 use std::env;
+use windows::core::Result;
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetMessageW, MSG, SetTimer, TranslateMessage, WM_TIMER,
 };
 
 const DETERMINISTIC_MONITOR: MonitorRect = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
+const CLOCK_TIMER_ID: u32 = 1;
 
 fn print_banner() {
     println!("============================================================");
-    println!(" A E O L I A  -  NATIVE SHELL + CLOCK PILL (issue #11)");
+    println!(" A E O L I A  -  NATIVE SHELL + EXPANDED MODE (issue #13)");
     println!();
     println!(" Pure native Rust/Win32/D3D11. No Electron, WebView2 or Tauri.");
     println!(" One canonical AppState; renderers get immutable snapshots.");
-    println!(" Frame order: HLSL glass -> D2D/DirectWrite clock+date -> egui (Pill: skipped) -> Present.");
+    println!(" Frame order: HLSL glass -> D2D/DirectWrite -> egui (Expanded only) -> Present.");
+    println!(" Pill: no egui input/draw. Expanded: measured card, tab strip, Today, grid.");
     println!("============================================================");
 }
 
@@ -59,6 +67,41 @@ fn fixture_settings(row: &golden::GoldenRow) -> GeometrySettings {
         offset_y: row.fixture.settings.offset_y,
     }
     .clamped()
+}
+
+/// Render the current canonical state: resize the window/swap chain to the
+/// measured geometry, feed queued Win32 input to egui only while Expanded,
+/// then apply any intents egui reported. This is the ONLY bridge from render
+/// back to state; the host never writes AppState itself.
+fn render_and_apply(hwnd: HWND, host: &mut RenderHost, state: &mut AppState) -> Result<host::FrameReport> {
+    let snapshot = state.snapshot();
+    shell::apply_physical_bounds(hwnd, snapshot.physical_rect)?;
+    host.resize(snapshot.physical_rect.width, snapshot.physical_rect.height)?;
+    let events = if snapshot.mode.egui_input() {
+        shell::drain_input()
+    } else {
+        // Pill must never feed input to egui; discard anything queued while
+        // the island was Expanded and has just closed.
+        let _ = shell::drain_input();
+        Vec::new()
+    };
+    let (frame, intents) = host.render_frame(&snapshot, &events)?;
+    println!(
+        "[frame {:<2}] {} | {} | glass={} d2d={} egui={} | Present(hr=0x{:08x})",
+        frame.frame,
+        frame.state_line.split(" clock=").next().unwrap_or(&frame.state_line),
+        snapshot.geometry_line(),
+        frame.glass_draw,
+        frame.d2d_draw,
+        frame.egui_draw,
+        frame.present_hr as u32
+    );
+    for intent in intents {
+        println!("[intent] {}", intent.label());
+        state.apply(intent);
+    }
+    shell::set_mode(state.mode);
+    Ok(frame)
 }
 
 fn self_test(frames: u32) -> i32 {
@@ -106,10 +149,6 @@ fn self_test(frames: u32) -> i32 {
         window.topmost, window.layered, window.transparent, window.no_activate,
         window.tool_window, window.thick_frame
     );
-    println!(
-        "[window] live monitor=({},{}) {}x{} dpi={:.2} (self-test geometry uses deterministic 1920x1080 @ 1.00)",
-        window.monitor.x, window.monitor.y, window.monitor.width, window.monitor.height, window.dpi_scale
-    );
 
     // Hard gates. Pill keeps mouse events: layered but NOT transparent.
     // WS_THICKFRAME is absent, so Windows' 39 px SM_CYMINTRACK clamp does not
@@ -137,13 +176,15 @@ fn self_test(frames: u32) -> i32 {
     println!("[device] driver={} feature_level={:#x}", report.driver, report.feature_level);
     println!("[device] D3D11 device={:#x} context={:#x} swapchain={:#x}", report.device, report.context, report.swapchain);
     println!("[device] D2D device={:#x} context={:#x} DWrite factory={:#x}", report.d2d_device, report.d2d_context, report.dwrite_factory);
-    println!("[device] egui renderer initialized={} (Pill skips egui draw/input)", report.egui_renderer);
+    println!("[device] egui renderer initialized={} (input/draw only in Expanded Mode)", report.egui_renderer);
     println!("[device] glass shader={} | {}", report.glass_shader, render_host.summary());
 
-    // Golden Matrix probe: exact strings + geometry + state outcomes.
+    let mut failures = 0;
+
+    // Golden Matrix probe: exact strings + geometry + state outcomes, including
+    // all four original PILL-CLOCK rows and the eight Expanded rows.
     let matrix = golden::load();
     let results = golden::evaluate_all(&matrix);
-    let mut failures = 0;
     println!("------------------------------------------------------------");
     println!("[golden] Golden Matrix rows (machine-readable fixture):");
     for (row, result) in matrix.rows.iter().zip(results.iter()) {
@@ -155,11 +196,11 @@ fn self_test(frames: u32) -> i32 {
         }
     }
 
-    // Deterministic Pill frames, one per Golden Matrix row fixture. The window
-    // keeps its initial 150x36 swap chain; alternate geometry outcomes are
-    // verified by the pure probe above (no resize gate in this ticket).
+    // Deterministic Pill frames, one per requested row fixture. The original
+    // self-test rendered the four PILL-CLOCK rows here; that behavior is kept.
     let frame_rows: Vec<&golden::GoldenRow> = matrix.rows.iter().take(frames as usize).collect();
     println!("------------------------------------------------------------");
+    println!("[self-test] {} deterministic Pill frame(s) from fixture rows", frame_rows.len());
     for (index, row) in frame_rows.iter().enumerate() {
         let clock: ClockSnapshot = row.fixture.clock.into();
         let monitor: MonitorRect = row.fixture.monitor.into();
@@ -171,26 +212,14 @@ fn self_test(frames: u32) -> i32 {
         );
         state.frame = index as u32;
         state.advance();
-        let snapshot = state.snapshot();
-        match render_host.render_frame(&snapshot) {
+        match render_and_apply(hwnd, &mut render_host, &mut state) {
             Ok(frame) => {
-                println!(
-                    "[frame {:<2}] {} | clock={} date={} | glass={} d2d={} egui={} | Present(hr=0x{:08x})",
-                    frame.frame,
-                    frame.state_line.split(" clock=").next().unwrap_or(&frame.state_line),
-                    frame.clock_text,
-                    frame.date_text,
-                    frame.glass_draw,
-                    frame.d2d_draw,
-                    frame.egui_draw,
-                    frame.present_hr as u32
-                );
-                println!("[frame {:<2}] geometry {}", frame.frame, snapshot.geometry_line());
-                if frame.present_hr < 0 {
+                if frame.egui_draw != "SKIPPED (egui only in Expanded Mode)" {
+                    eprintln!("[frame {}] egui must be skipped outside Expanded Mode", index + 1);
                     failures += 1;
                 }
-                if frame.egui_draw != "SKIPPED (egui only in Expanded Mode)" {
-                    eprintln!("[frame {}] egui must be skipped outside Expanded Mode", frame.frame);
+                if frame.present_hr < 0 {
+                    eprintln!("[frame {}] Present failed", index + 1);
                     failures += 1;
                 }
             }
@@ -201,12 +230,97 @@ fn self_test(frames: u32) -> i32 {
         }
     }
 
+    // End-to-end deterministic transition sequence: no human input, no
+    // wall-clock, no live network. Every step prints full canonical state.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Pill -> Expanded -> tab switch -> All-panels -> Pill -> reopen(hover)");
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    shell::set_mode(state.mode);
+
+    let steps: [(&str, Option<Intent>); 6] = [
+        ("01 PILL (initial)", None),
+        ("02 OPEN(click)", Some(Intent::Open(OpenSource::Click))),
+        ("03 TAB(today)", Some(Intent::SelectTab(PanelId::Today))),
+        ("04 ALL-PANELS", Some(Intent::SelectTab(PanelId::Panels))),
+        ("05 CLOSE", Some(Intent::Close)),
+        ("06 REOPEN(hover)", Some(Intent::Open(OpenSource::HoverTimer))),
+    ];
+    for (label, intent) in steps {
+        if let Some(i) = intent {
+            state.apply(i);
+        }
+        let snapshot = state.snapshot();
+        println!("[step {}] {}", label, snapshot.state_line());
+        println!("[step {}] {}", label, snapshot.geometry_line());
+        // egui gating: input/draw only while Expanded.
+        let expected_egui = if snapshot.mode.egui_input() {
+            "MOUNTED"
+        } else {
+            "SKIPPED (egui only in Expanded Mode)"
+        };
+        match render_and_apply(hwnd, &mut render_host, &mut state) {
+            Ok(frame) => {
+                if frame.egui_draw != expected_egui {
+                    eprintln!("[step {}] egui mismatch: expected '{expected_egui}', got '{}'", label, frame.egui_draw);
+                    failures += 1;
+                }
+                if frame.present_hr < 0 {
+                    eprintln!("[step {}] Present failed", label);
+                    failures += 1;
+                }
+            }
+            Err(e) => {
+                eprintln!("[step {}] render failed: {e}", label);
+                failures += 1;
+                continue;
+            }
+        }
+        if snapshot.expanded.is_none() && snapshot.mode == IslandMode::Expanded {
+            eprintln!("[step {}] Expanded frame has no immutable expanded snapshot", label);
+            failures += 1;
+        }
+        if snapshot.expanded.is_some() && snapshot.mode == IslandMode::Pill {
+            eprintln!("[step {}] Pill frame must not expose egui state", label);
+            failures += 1;
+        }
+        let (active_token, last_token) = snapshot
+            .expanded
+            .as_ref()
+            .map_or(("-", "-"), |e| (e.active_tab.token(), e.persisted_last_tab.token()));
+        println!("[step {}] egui_expected={} mode={} active_tab={} last_tab={}",
+            label, expected_egui, snapshot.mode.label(), active_token, last_token);
+    }
+
+    // lastTab restore is the critical end-to-end assertion: Today was the last
+    // real tab before Panels (pinned) and Close; reopening must restore it.
+    if state.mode != IslandMode::Expanded {
+        eprintln!("[FAIL] final state must be Expanded after reopen");
+        failures += 1;
+    }
+    if state.active_tab != PanelId::Today || state.persisted_last_tab != PanelId::Today {
+        eprintln!(
+            "[FAIL] lastTab restore: active={} last={} (expected today/today)",
+            state.active_tab.token(), state.persisted_last_tab.token()
+        );
+        failures += 1;
+    }
+    if state.last_open_source != OpenSource::HoverTimer {
+        eprintln!("[FAIL] hover-timer open source was not recorded");
+        failures += 1;
+    }
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} deterministic Pill frames, all stages executed.", frame_rows.len());
-        println!("[PASS] shared D3D11 device validated for glass + D2D/DW + egui resources.");
-        println!("[PASS] Golden Matrix rows: exact strings, geometry and state outcomes.");
-        println!("[NOTE] egui resources are initialized but only Expanded Mode draws/feeds egui (ticket #03).");
+        println!("[PASS] self-test complete: {} Pill frames + 6 transition steps.", frame_rows.len());
+        println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
+        println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through.");
+        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes.");
+        println!("[NOTE] hotkey open is an explicit stub for a later OS-integration ticket.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
@@ -239,7 +353,7 @@ fn run_interactive() -> i32 {
         eprintln!("[FAIL] applying Pill window style/bounds failed: {e}");
         return 2;
     }
-    println!("[shell] native Pill running (topmost, layered, receives mouse events). Ctrl+C or close to exit.");
+    println!("[shell] native island running: click Pill or rest the cursor to open; Escape, close button or mouse-leave to return.");
 
     let egui_ctx = egui::Context::default();
     let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx) {
@@ -254,26 +368,47 @@ fn run_interactive() -> i32 {
     let mut state = AppState::default();
     state.monitor = live_monitor;
     state.dpi_scale = live_scale;
+    shell::set_mode(state.mode);
     unsafe {
-        SetTimer(Some(hwnd), 1, 1000, None);
+        SetTimer(Some(hwnd), CLOCK_TIMER_ID as usize, 1000, None);
     }
 
     let mut msg = MSG::default();
     unsafe {
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
-            if msg.message == WM_TIMER {
-                state.advance();
-                match render_host.render_frame(&state.snapshot()) {
-                    Ok(frame) => println!(
-                        "[frame {}] {} clock={} date={} Present(hr=0x{:08x})",
-                        frame.frame, frame.state_line.split(" clock=").next().unwrap_or(""),
-                        frame.clock_text, frame.date_text, frame.present_hr as u32
-                    ),
-                    Err(e) => eprintln!("[frame {}] render failed: {e}", state.frame),
+            match msg.message {
+                WM_TIMER if msg.wParam.0 == CLOCK_TIMER_ID as usize => {
+                    state.advance();
+                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                        eprintln!("[frame {}] render failed: {e}", state.frame);
+                    }
                 }
-            } else {
-                let _ = TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+                shell::WM_APP_OPEN_CLICK => {
+                    // The click that opened the island is a Pill interaction;
+                    // it must not become an egui click in the Expanded card.
+                    let _ = shell::drain_input();
+                    state.apply(Intent::Open(OpenSource::Click));
+                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                        eprintln!("[open/click] render failed: {e}");
+                    }
+                }
+                shell::WM_APP_HOVER_OPEN => {
+                    let _ = shell::drain_input();
+                    state.apply(Intent::Open(OpenSource::HoverTimer));
+                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                        eprintln!("[open/hover] render failed: {e}");
+                    }
+                }
+                shell::WM_APP_CLOSE => {
+                    state.apply(Intent::Close);
+                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                        eprintln!("[close] render failed: {e}");
+                    }
+                }
+                _ => {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
             }
         }
     }
@@ -324,10 +459,7 @@ fn emit_report(report: &golden::MatrixReport, args: &[String]) -> bool {
     ok
 }
 
-/// Pure Golden Matrix probe (issue #12). No HWND, no render host, no network.
-/// Loads the committed fixture (or `--fixture <path>`), evaluates every row
-/// against the pure native modules and exits nonzero on any mismatch or
-/// malformed fixture.
+/// Pure Golden Matrix probe (issue #12/#13). No HWND, no render host, no network.
 fn matrix_probe(args: &[String]) -> i32 {
     let fixture_path = arg_value(args, "--fixture");
     let json = match &fixture_path {

@@ -1,4 +1,4 @@
-# aeolia-shell — native shell and clock Pill (issue #11)
+# aeolia-shell — native shell, clock Pill and Expanded Mode (issues #11-#13)
 
 Production native Windows app skeleton for the Dynamic Island migration. This
 is **not** the throwaway composition prototype: module names describe the real
@@ -14,7 +14,7 @@ if `cargo` is not on PATH):
 ```bash
 cargo build                       # runs the shader adapter + hash gate
 cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix + negative proofs)
-cargo run -- --self-test          # deterministic Pill self-test; exits 0 on success
+cargo run -- --self-test          # deterministic Pill→Expanded→All-panels→Pill self-test; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
@@ -55,17 +55,37 @@ CI/QA should use `--self-test`.
 5. **Shared render host.** One BGRA-capable D3D11 device and HWND swap chain
    host the supplied HLSL glass pass, D2D/DirectWrite clock+date text, and an
    initialized egui-directx11 renderer. Pill frames run
-   `glass → D2D/DW → (egui skipped) → Present`; egui is mounted only in
-   Expanded Mode (ticket #03).
-6. **Exact strings.** Clock `HH:MM` with zero-padded 24-hour fields; date
+   `glass → D2D/DW → (egui skipped) → Present`; Expanded frames receive Win32
+   input, run the tab-strip/Today/grid UI, and include egui before Present. The
+   swap chain is resized to the measured card geometry on every transition.
+6. **Expanded Mode (issue #13).** The Pill body opens on a real `WM_LBUTTONDOWN`
+   and on a 150 ms hover timer. Escape, mouse-leave/outside click and the egui
+   close button return to the Pill. `lastTab` is restored on reopen. The hotkey
+   path is an explicit stub (`OpenSource::HotkeyStub`) for a later OS-integration
+   ticket. The tab strip uses the exact working-tree labels/order for the eight
+   visible panels plus the pinned grid/Settings controls (source pointers are
+   recorded in the Golden Matrix). egui is fed input and drawn only while
+   Expanded; Pill remains non-click-through with egui skipped (ADR-0007).
+7. **Honest panels.** Today is implemented from deterministic fixtures with the
+   exact working-tree strings. The All-panels grid lists all fourteen tabs plus
+   the Settings tile and switches one by one. Every other panel reports
+   `not implemented in the native build yet` instead of pretending to work. No
+   meeting/media/download/weather data is fabricated; weather and next-event
+   stay empty because the working-tree defaults disable them.
+8. **Measured Expanded geometry.** `src/geometry.rs::expanded_bounds` uses the
+   active panel's content height, the 28 px tab strip and 10 px padding, then
+   clamps to 72..=420 before applying the same DPI, anchor, drag-offset and
+   monitor-clamp rules as the Pill. No giant hardcoded window.
+9. **Exact strings.** Clock `HH:MM` with zero-padded 24-hour fields; date
    `d MMM` with an unpadded day and Indonesian CLDR short month names. Source:
    `src/renderer/renderer.ts:247,305-312`. Four deterministic fixtures produce
    `09:41 / 21 Nov`, `00:05 / 5 Mei`, `23:59 / 17 Agu`, `12:00 / 1 Okt`.
-7. **Shader adapter.** `build.rs` validates the three supplied source hashes,
+10. **Shader adapter.** `build.rs` validates the three supplied source hashes,
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
-8. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
-   holds the four PILL-CLOCK rows under the generalized v1 row contract.
+11. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
+    holds the four PILL-CLOCK rows plus eight issue-#13 rows (open, close, egui
+    gating, tab switch, All-panels, lastTab restore, Today strings, honest stub).
    `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
    a machine-readable verdict and `cargo test` proves the probe fails on a
    wrong string, wrong state, wrong geometry or malformed fixture. Screenshot
@@ -89,6 +109,19 @@ string is enforced by `src/golden.rs`; an unknown schema is a hard failure.
 | `expected` | yes | Exact `clock_text`/`date_text`, `mode`, `click_through`, `egui`, `logical_rect`, `physical_rect`. |
 | `probe` | yes | Command QA runs for this row. |
 | `evidence` | no | Advisory pointer (`screenshot`, `note`). Never compared; a missing file is not a failure. |
+
+### Optional issue #13 fields (same `aeolia.golden-matrix.v1` schema)
+
+The row shape stays compatible: every new field is optional with a serde
+default, so old fixtures still parse and the four PILL-CLOCK rows still pass.
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `interaction.intents` | `fixture` | Deterministic sequence applied by `AppState::apply` before evaluation, e.g. `["Open", "SelectTab(today)", "Close", "Open"]`. Empty for Pill rows. |
+| `active_tab`, `persisted_last_tab`, `open_source` | `expected` | Post-transition tab state and how Expanded was opened (`click`/`hover-timer`/`hotkey-stub`). |
+| `egui_sequence` | `expected` | egui state after each intent: `MOUNTED`/`SKIPPED` — proves gating across transitions, not one frozen frame. |
+| `panel_status`, `stub_text`, `tab_strip_labels`, `grid_labels` | `expected` | Registry assertions: implemented vs honest stub, exact labels/order. |
+| `today_strings` | `expected` | Exact fixture-backed Today text (`cal_date`, `cal_city`, `cal_month`, `week_header`, `holiday_agenda`, `task_count`, `tasks_empty`, `weather`, `next_event`). |
 
 Top-level `source_of_truth` records the oracle files for strings, geometry and
 the locale gap. The four migrated `PILL-CLOCK-*` rows keep their original ids,
@@ -161,17 +194,35 @@ named in the failure detail; none mutates a production row.
 [window] topmost=true layered=true click_through=false no_activate=true tool_window=true thick_frame=false
 [geometry] initial physical LogicalRect { x: 885, y: 4, width: 150, height: 36 }
 [device] driver=HARDWARE feature_level=0xb000  egui renderer initialized=true
-[golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004
-[frame N] mode=Pill click_through=false egui_input=false egui_render=SKIPPED clock=... | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) Present(hr=0x00000000)
-[PASS] self-test complete: 4 deterministic Pill frames, all stages executed.
+[golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004, EXP-OPEN-001 ... EXP-STUB-008 (12 rows)
+[step 02 OPEN(click)] mode=Expanded Mode tab=web last_tab=web open=click status=STUB height=54
+[step 02] logical=(780,4) 360x92 | egui=MOUNTED | Present(hr=0x00000000)
+[step 03 TAB(today)] mode=Expanded Mode tab=today last_tab=today status=IMPLEMENTED height=204
+[step 03] logical=(780,4) 360x242 | egui=MOUNTED
+[step 04 ALL-PANELS] tab=panels last_tab=today status=IMPLEMENTED height=144 -> 360x182
+[step 05 CLOSE] mode=Pill egui=SKIPPED -> 150x36
+[step 06 REOPEN(hover)] tab=today last_tab=today open=hover-timer -> 360x242
+[PASS] self-test complete: 4 deterministic Pill frames + 6 transition steps.
+[PASS] lastTab restore: active=today last=today after close/reopen.
 ```
 
 ## Non-goals / honest gaps
 
-- **No Expanded Mode panels.** Ticket #03 owns egui input/widgets; this crate
-  only initializes egui and draws Pill frames.
+- **Only Today and the All-panels grid are real native panels.** The other
+  twelve tabs and Settings are honest stubs; their working-tree copy is
+  reachable through Golden Matrix source pointers, not displayed as if the
+  native panel worked. Ticket #14 owns Settings.
+- **Hotkey open is a stub.** `OpenSource::HotkeyStub` exists and is parseable
+  by the deterministic transition hook, but no global hotkey is registered;
+  that belongs to a later OS-integration ticket. Click and hover timer are
+  real Win32 paths.
+- **Expanded content height is content-derived, not live text metrics.**
+  `PanelId::measured_content_height` reserves rows per panel and the existing
+  72..420 clamp is the safety net. A later ticket may feed real egui metrics
+  through `UiResult::measured_content_height` without changing state ownership.
 - **No encoder/video, clipboard, auto-paste, notification behaviour or Settings
-  UI.** No settings are loaded beyond the geometry defaults needed here.
+  UI.** No settings are loaded beyond the geometry defaults and the two Today
+  facts (`prayerCity`, zero tasks) needed here.
 - **No visual/pixel-parity gate.** The self-test window is hidden and no
   screenshot is compared. Anti-slop/UI findings remain advisory only.
 - **Locale data gap.** `toLocaleDateString('id-ID', {month:'short'})` is
@@ -213,11 +264,13 @@ native/aeolia-shell/
   build.rs                   hash gate + HLSL adapter + fxc DXBC compilation
   generated/                 committed generated HLSL + SOURCE_HASHES.txt (build artifacts)
   fixtures/                  golden_matrix_pill.json (aeolia.golden-matrix.v1 rows)
-  src/main.rs                CLI (--self-test, --matrix/--json/--json-out/--fixture), self-test, live loop
-  src/app_state.rs           canonical AppState + immutable FrameSnapshot
-  src/geometry.rs            pure logical/physical geometry + monitor clamp
-  src/clock.rs               exact clock/date strings + id-ID month table
-  src/shell.rs               Win32 HWND / DPI / monitor / topmost / click-through
-  src/host.rs                shared D3D11 + D2D/DW + egui render host
+  src/main.rs                CLI (--self-test, --matrix/--json/--json-out/--fixture), transition self-test, live loop
+  src/app_state.rs           canonical AppState, Intent hook + immutable FrameSnapshot
+  src/panels.rs              tab registry, exact labels, Today fixture strings, content heights
+  src/expanded_ui.rs         egui tab strip / Today / grid; returns intents, owns no state
+  src/geometry.rs            pure Pill + measured Expanded geometry, DPI/monitor clamp
+  src/clock.rs               exact clock/date strings + id-ID month tables
+  src/shell.rs               Win32 HWND / DPI / monitor / click / hover timer / escape
+  src/host.rs                shared D3D11 + D2D/DW + egui render host + swap-chain resize
   src/golden.rs              Golden Matrix v1 contract, probe, JSON report + negative proofs
 ```
