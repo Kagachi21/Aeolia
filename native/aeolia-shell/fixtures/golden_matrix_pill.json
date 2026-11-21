@@ -1,0 +1,99 @@
+{
+  "schema": "aeolia.golden-matrix.pill.v1",
+  "description": "First Golden Matrix rows for the native Clock Pill (issue #11). Each row pins exact user-visible strings and geometry outcomes. Evaluated by native/aeolia-shell/src/golden.rs and printed by `cargo run -- --self-test`.",
+  "source_of_truth": {
+    "clock_and_date": "src/renderer/renderer.ts:247,305-312 (HH:MM via pad; d MMM via id-ID month:'short')",
+    "geometry": "src-tauri/src/geometry.rs:23-151 and src/main/bounds.ts:77-140 (logical source of truth, 39px pill floor, centre/left/right, edgeMargin, islandScale, monitor clamp)",
+    "locale_gap": "Rust std has no ICU id-ID data; months use an explicit CLDR short-month table in src/clock.rs"
+  },
+  "rows": [
+    {
+      "id": "PILL-CLOCK-001",
+      "panel": "Pill",
+      "source_pointer": "src/renderer/renderer.ts:305-312",
+      "trigger": "self-test frame 1; fixed local time 2026-11-21 09:41; default settings on a 1920x1080 primary monitor at 100% DPI",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": true,
+        "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 39 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 39 }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-CLOCK-002",
+      "panel": "Pill",
+      "source_pointer": "src/renderer/renderer.ts:312 (unpadded day + id-ID month)",
+      "trigger": "self-test frame 2; fixed local time 2026-05-05 00:05; left anchor, notched style, zero edge margin",
+      "fixture": {
+        "clock": { "year": 2026, "month": 5, "day": 5, "hour": 0, "minute": 5 },
+        "settings": { "position": "left", "style": "notched", "scale": "100", "edge_margin": 0, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0
+      },
+      "expected": {
+        "clock_text": "00:05",
+        "date_text": "5 Mei",
+        "mode": "Pill",
+        "click_through": true,
+        "egui": "SKIPPED",
+        "logical_rect": { "x": 0, "y": 0, "width": 150, "height": 39 },
+        "physical_rect": { "x": 0, "y": 0, "width": 150, "height": 39 }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-CLOCK-003",
+      "panel": "Pill",
+      "source_pointer": "src-tauri/src/geometry.rs:104-120 (right anchor), :89 (39px floor)",
+      "trigger": "self-test frame 3; fixed local time 2026-08-17 23:59; right anchor at 130% scale",
+      "fixture": {
+        "clock": { "year": 2026, "month": 8, "day": 17, "hour": 23, "minute": 59 },
+        "settings": { "position": "right", "style": "dynamic", "scale": "130", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0
+      },
+      "expected": {
+        "clock_text": "23:59",
+        "date_text": "17 Agu",
+        "mode": "Pill",
+        "click_through": true,
+        "egui": "SKIPPED",
+        "logical_rect": { "x": 1721, "y": 4, "width": 195, "height": 51 },
+        "physical_rect": { "x": 1721, "y": 4, "width": 195, "height": 51 }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-CLOCK-004",
+      "panel": "Pill",
+      "source_pointer": "src-tauri/src/geometry.rs:141-151 (logical -> physical), :23-27 (auto scale clamp)",
+      "trigger": "self-test frame 4; fixed local time 2026-10-01 12:00; 1366x768 monitor at 125% DPI; auto scale clamps to 75%",
+      "fixture": {
+        "clock": { "year": 2026, "month": 10, "day": 1, "hour": 12, "minute": 0 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1366, "height": 768 },
+        "dpi_scale": 1.25
+      },
+      "expected": {
+        "clock_text": "12:00",
+        "date_text": "1 Okt",
+        "mode": "Pill",
+        "click_through": true,
+        "egui": "SKIPPED",
+        "logical_rect": { "x": 626, "y": 4, "width": 113, "height": 29 },
+        "physical_rect": { "x": 783, "y": 5, "width": 141, "height": 36 }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    }
+  ]
+}
