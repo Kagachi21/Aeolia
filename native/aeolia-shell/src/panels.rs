@@ -153,7 +153,8 @@ impl PanelId {
             | Self::Clipboard
             | Self::Timer
             | Self::Reminders
-            | Self::Water => "IMPLEMENTED",
+            | Self::Water
+            | Self::Capture => "IMPLEMENTED",
             _ => "STUB",
         }
     }
@@ -181,6 +182,8 @@ impl PanelId {
             Self::Timer => 4 * LINE,               // 72 (chips + status)
             Self::Reminders => 9 * LINE,           // 162 (head + chips + actions + countdown)
             Self::Water => 12 * LINE,              // 216 (head + track + schedule + 4 steppers + actions)
+            // Issue #20 Capture: four tiles + hint/status row + folder row.
+            Self::Capture => 6 * LINE,             // 108
             _ => 3 * LINE,                         // 54 (honest stub)
         }
     }
@@ -401,6 +404,7 @@ mod tests {
                     | PanelId::Timer
                     | PanelId::Reminders
                     | PanelId::Water
+                    | PanelId::Capture
             );
             assert_eq!(
                 id.native_status(),

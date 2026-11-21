@@ -1,4 +1,4 @@
-# aeolia-shell — native shell, clock Pill, Expanded Mode, Settings and Pill content (issues #11-#16)
+# aeolia-shell — native shell, clock Pill, Expanded Mode, Settings, content and capture (issues #11-#20)
 
 Production native Windows app skeleton for the Dynamic Island migration. This
 is **not** the throwaway composition prototype: module names describe the real
@@ -14,7 +14,7 @@ if `cargo` is not on PATH):
 ```bash
 cargo build                       # runs the shader adapter + hash gate
 cargo test                        # unit tests (geometry, clock, AppState, Pill content, Golden Matrix + negative proofs)
-cargo run -- --self-test          # deterministic Pill content, Pill→Expanded→All-panels→Pill + Settings open/read/change/reapply/save/load; exits 0 on success
+cargo run -- --self-test          # deterministic Pill/content/panels/Settings/notifications/media/utility + capture PNG fixtures; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
@@ -119,6 +119,21 @@ CI/QA should use `--self-test`.
     renderers receive an immutable `PillSnapshot` inside `FrameSnapshot`. The
     self-test prints full Pill state for 23 deterministic steps and exits
     nonzero on any mismatch. Geometry/click-through (ADR-0007) is unchanged.
+14. **Capture pipeline (issue #20).** `src/capture.rs` implements the Capture
+    panel with the exact working-tree strings (`Capture`,
+    `Tangkapan layar & rekaman`, `Ctrl+Shift+S`, Full screen / Area / Window /
+    Record screen, `Hasil disimpan ke Pictures/Aeolia`, `Buka folder`, the area
+    cancel hint). Full/area/window write **real PNG bytes** through a small
+    pure-Rust encoder (PNG signature, IHDR, IDAT, IEND); the self-test reads
+    every artifact back and verifies the signature and dimensions. In the
+    interactive shell the live Windows GDI adapter (`GetDC(NULL)` +
+    `BitBlt(SRCCOPY)` + `GetDIBits`) supplies the pixels, and one desktop
+    sample feeds the existing D3D11 glass texture through `UpdateSubresource`
+    — raw RGBA bytes, never a base64 frame stream, and no HLSL source change.
+    Protected/denied/blank/missing-window frames are reported honestly and
+    never produce a fake image. Record screen stays an honest **NO-GO**: no
+    MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.
+    `AppState` remains the sole mutator; the panel only emits intents.
 
 ## Golden Matrix contract (`aeolia.golden-matrix.v1`)
 
@@ -169,6 +184,19 @@ default fixture, so the 27 earlier rows keep their exact verdicts.
 Top-level `source_of_truth` records the oracle files for strings, geometry and
 the locale gap. The four migrated `PILL-CLOCK-*` rows keep their original ids,
 fixtures and expectations, so existing evidence stays comparable.
+
+### Optional issue #20 capture fields (same `aeolia.golden-matrix.v1` schema)
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `capture` | `fixture` | `backend` (`fixture` or `live`), `capture_dir`, `file_seq`, `area`, `area_cancel`, `window`, `window_missing`/`window_blank`/`window_protected`, `screen_missing`/`screen_denied`, `rotation_deg`, `fixture_width`/`fixture_height`/`fixture_seed`, `glass_width`/`glass_height`. Defaults are inert, so all earlier rows keep their verdicts. Matrix rows leave `capture_dir` empty and never touch the disk. |
+| `capture_fingerprint` | `expected` | Exact ordered lines: `capture-panel|...` (all panel strings), `capture-result|...` (mode/outcome/size/file/dir/source/protected/wrote_png), `capture-record|...` (honest NO-GO), `capture-glass|...` (raw-byte origin/hash, `base64=false`), `capture-geometry|...`, plus a `capture-png|` line per written artifact. |
+
+The eight `CAPTURE-*` rows cover full, area and window results, area cancel,
+protected-content and denied failures, the live glass sampling seam and the
+record-screen NO-GO. A negative proof (`golden_probe_detects_a_lying_capture_fingerprint`)
+fails the gate if a row claims a PNG was written in matrix mode or claims video
+recording is supported.
 
 ### Adding rows in a later ticket
 
@@ -237,7 +265,7 @@ named in the failure detail; none mutates a production row.
 [window] topmost=true layered=true click_through=false no_activate=true tool_window=true thick_frame=false
 [geometry] initial physical LogicalRect { x: 885, y: 4, width: 150, height: 36 }
 [device] driver=HARDWARE feature_level=0xb000  egui renderer initialized=true
-[golden] PASS PILL-CLOCK-001 ... SETTINGS-ABOUT-015, PILL-BATTERY-AC-001 ... PILL-MEETING-IGNORE-027 (54 rows)
+[golden] PASS PILL-CLOCK-001 ... PILL-MEETING-IGNORE-027, PANEL-WATER-003, CAPTURE-FULL-001 ... CAPTURE-RECORD-NOGO-008 (93 rows, 0 failed)
 [pill 01 launch] content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified media=short/plain meeting=-
 [pill 15 mic joining] content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>mic] battery=AC/ok greeting=true cat=center/right mic=joining/false cam=unverified media=short/plain meeting=zoom
 [pill 23 geometry] 150x36, click_through=false, egui=SKIPPED (ADR-0007 intact)
@@ -248,8 +276,15 @@ named in the failure detail; none mutates a production row.
 [step 04 ALL-PANELS] tab=panels last_tab=today status=IMPLEMENTED height=144 -> 360x182
 [step 05 CLOSE] mode=Pill egui=SKIPPED -> 150x36
 [step 06 REOPEN(hover)] tab=today last_tab=today open=hover-timer -> 360x242
-[PASS] self-test complete: 4 Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks.
-[PASS] Golden Matrix: 27 existing + 27 Pill content rows = 54.
+[capture 01-full] capture-result|mode=full|outcome=ok|supported=true|width=320|height=180|file=000001_Aeolia_20261121_094100.png|dir=aeolia-capture-selftest|source=fixture|protected=false|wrote_png=true
+[capture 01-full] PNG verified: 320x180 C:/Users/Lycaon/AppData/Local/Temp/aeolia-capture-selftest/000001_Aeolia_20261121_094100.png
+[capture 04-area-cancel] capture-result|mode=area|outcome=cancelled|...|file=-|...|source=overlay|wrote_png=false
+[capture 05-protected] capture-result|mode=window|outcome=protected|...|protected=true|wrote_png=false
+[capture 09-record-nogo] capture-result|mode=record|outcome=record-no-go|supported=false|file=-|...|wrote_png=false
+[capture 10-glass-sample] capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64
+[capture] real PNG artifacts (3): 000001/000002/000003_Aeolia_20261121_094100.png (signature + IHDR verified)
+[PASS] self-test complete: 4 Pill frames + 23 Pill content + 6 transitions + 12 Settings + 12 notices + 14 media + 15 utility + 11 capture steps.
+[PASS] Golden Matrix: 85 existing rows + 8 capture rows = 93, 0 failed.
 ```
 
 ## Non-goals / honest gaps
@@ -273,8 +308,10 @@ named in the failure detail; none mutates a production row.
   `PanelId::measured_content_height` reserves rows per panel and the existing
   72..420 clamp is the safety net. A later ticket may feed real egui metrics
   through `UiResult::measured_content_height` without changing state ownership.
-- **No encoder/video, clipboard, auto-paste, notification behaviour or Settings
-  pages beyond General/Appearance.** The other ten Settings pages are honest
+- **No video encoder.** Record screen is a permanent honest NO-GO: no MP4/WebM
+  is produced and no PNG sequence is renamed as a video. There is also no
+  clipboard image auto-paste. Clipboard/notification behaviour on other panels
+  is fixture-only. The other ten Settings pages are honest
   stubs in the registry with exact page names and a `SETTINGS_PAGES` extension
   seam for ticket #15. Settings persistence, exact General/Appearance copy and
   geometry edit intents are implemented; Island-page controls for
@@ -297,8 +334,13 @@ named in the failure detail; none mutates a production row.
 - **Swap chain resize / device loss** are out of scope; the self-test keeps a
   fixed 150x36 back buffer while the pure probe verifies alternate geometry
   outcomes.
-- **Desktop capture** is not implemented; the glass pass samples the same
-  procedural 64x64 gradient the validated prototype used. See ADR-0005.
+- **Capture honesty (issue #20).** Matrix and self-test use deterministic
+  fixture pixels, not live desktop pixels, and write PNGs only into the fixed
+  temp dir printed by the self-test. The live GDI adapter and the D3D11 glass
+  texture refresh only run in the interactive Windows shell; a denial falls
+  back to the procedural 64x64 gradient and is reported honestly as not live.
+  No auto-paste of a captured image is performed. Shader sources and hashes
+  are untouched (ADR-0003/0005).
 - **DirectComposition is deferred** (ADR-0005); this is the HWND swap-chain
   baseline.
 
@@ -323,6 +365,10 @@ native/aeolia-shell/
   fixtures/                  golden_matrix_pill.json (aeolia.golden-matrix.v1 rows)
   src/main.rs                CLI (--self-test, --matrix/--json/--json-out/--fixture), transition self-test, live loop
   src/app_state.rs           canonical AppState, Intent hook + immutable FrameSnapshot
+  src/capture.rs             issue #20 capture state machine, pure PNG encoder, GDI adapters, glass seam
+  src/notifications.rs       issue #17 fixture-backed notification banner/service/toast/panel
+  src/media.rs               issue #18 fixture-backed media/lyrics/colors/adhan + Music/Sholat
+  src/utility.rs             issue #19 fixture-backed Web/Shelf/Clipboard/Timer/Reminders/Water
   src/panels.rs              tab registry, exact labels, Today fixture strings, content heights
   src/expanded_ui.rs         egui tab strip / Today / grid; returns intents, owns no state
   src/geometry.rs            pure Pill + measured Expanded geometry, DPI/monitor clamp

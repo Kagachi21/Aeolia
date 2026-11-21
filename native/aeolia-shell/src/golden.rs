@@ -22,6 +22,7 @@
 
 use crate::app_state::{AppState, Intent};
 use crate::clock::{self, ClockSnapshot};
+use crate::capture::CaptureFixture;
 use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
@@ -119,6 +120,11 @@ pub struct RowFixture {
     /// inert fixtures, so all earlier rows keep their exact verdicts.
     #[serde(default)]
     pub utility: UtilityFixture,
+    /// Optional issue #20 capture inputs. Defaults to the inert fixture
+    /// backend (no disk I/O, honest outcomes), so all earlier rows keep their
+    /// exact verdicts.
+    #[serde(default)]
+    pub capture: CaptureFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -268,6 +274,10 @@ pub struct RowExpected {
     /// Issue #19: exact ordered utility fingerprint (six panels + intents).
     #[serde(default)]
     pub utility_fingerprint: Option<Vec<String>>,
+    /// Issue #20: exact ordered capture fingerprint (panel strings, result,
+    /// record NO-GO, glass seam, geometry and written PNG paths).
+    #[serde(default)]
+    pub capture_fingerprint: Option<Vec<String>>,
     /// Issue #19: exact Web panel strings.
     #[serde(default)]
     pub web_strings: Option<WebStringsExpected>,
@@ -764,6 +774,9 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // Issue #19: inject Web/Shelf/Clipboard/Timer/Reminders/Water fixture
     // results only. No real URL, file, clipboard or notification is touched.
     state.load_utility_fixture(&row.fixture.utility);
+    // Issue #20: inject capture adapter results only. No real screenshot,
+    // permission prompt, encoder or base64 frame stream is touched.
+    state.load_capture_fixture(&row.fixture.capture);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -1061,6 +1074,28 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
             if got.len() != expected.len() {
                 failures.push(format!(
                     "utility_fingerprint length: expected {}, got {}",
+                    expected.len(),
+                    got.len()
+                ));
+            }
+        }
+    }
+
+    // ---- Optional issue #20 capture pipeline assertions ----
+    if let Some(expected) = &row.expected.capture_fingerprint {
+        let got = state.capture_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "capture_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "capture_fingerprint length: expected {}, got {}",
                     expected.len(),
                     got.len()
                 ));
@@ -1567,6 +1602,37 @@ mod tests {
         let result = evaluate_row(&lying);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("notification_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_lying_capture_fingerprint() {
+        let matrix = load();
+        let correct = matrix
+            .rows
+            .iter()
+            .find(|r| r.id == "CAPTURE-FULL-001")
+            .expect("capture full row must be committed");
+        assert!(evaluate_row(correct).passed());
+
+        // A row that claims a PNG was written (the fixture backend never
+        // touches the disk in matrix mode) must fail the gate.
+        let mut lying = correct.clone();
+        lying.expected.capture_fingerprint.as_mut().unwrap()[1] =
+            correct.expected.capture_fingerprint.as_ref().unwrap()[1]
+                .replace("wrote_png=false", "wrote_png=true");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("capture_fingerprint")));
+
+        // A row that claims video recording is supported must also fail: the
+        // record tile is an honest NO-GO in every capture row.
+        let mut lying = correct.clone();
+        lying.expected.capture_fingerprint.as_mut().unwrap()[2] =
+            correct.expected.capture_fingerprint.as_ref().unwrap()[2]
+                .replace("supported=false", "supported=true");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("capture_fingerprint")));
     }
 
     #[test]

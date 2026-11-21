@@ -6,6 +6,7 @@
 //! holds only GPU resources plus its own immutable size. In Expanded Mode the
 //! egui UI reports interaction intents back here; it never writes state.
 
+use crate::capture::{CaptureContentState, CaptureEnv, CaptureFixture, CaptureIntent, CaptureSnapshot};
 use crate::clock::{self, ClockSnapshot};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
@@ -135,6 +136,9 @@ pub enum Intent {
     /// Utility panels A transition (issue #19). Web/Shelf/Clipboard/Timer/
     /// Reminders/Water only report intents; this is the sole mutation path.
     Utility(UtilityIntent),
+    /// Capture pipeline transition (issue #20). Full/area/window/record/
+    /// folder/glass only report intents; this is the sole mutation path.
+    Capture(CaptureIntent),
 }
 
 impl Intent {
@@ -154,7 +158,8 @@ impl Intent {
                 .or_else(|| SettingIntent::parse(value).map(Self::Setting))
                 .or_else(|| NoticeIntent::parse(value).map(Self::Notice))
                 .or_else(|| MediaIntent::parse(value).map(Self::Media))
-                .or_else(|| UtilityIntent::parse(value).map(Self::Utility)),
+                .or_else(|| UtilityIntent::parse(value).map(Self::Utility))
+                .or_else(|| CaptureIntent::parse(value).map(Self::Capture)),
         }
     }
 
@@ -168,6 +173,7 @@ impl Intent {
             Self::Notice(intent) => intent.label(),
             Self::Media(intent) => intent.label(),
             Self::Utility(intent) => intent.label(),
+            Self::Capture(intent) => intent.label(),
         }
     }
 }
@@ -287,13 +293,16 @@ pub struct FrameSnapshot {
     /// Immutable utility panels A view (issue #19). Present on every frame;
     /// Web/Shelf/Clipboard/Timer/Reminders/Water never own canonical state.
     pub utility: UtilitySnapshot,
+    /// Immutable capture pipeline view (issue #20). Present on every frame;
+    /// no adapter ever fabricates a screenshot, permission or video encoder.
+    pub capture: CaptureSnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={}",
+             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={} capture={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -309,6 +318,7 @@ impl FrameSnapshot {
             if self.media.media_title.is_empty() { "-" } else { &self.media.media_title },
             self.media.adhan_outcome,
             self.utility.summary(),
+            self.capture.summary(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -382,6 +392,10 @@ pub struct AppState {
     /// Fixture-backed utility panels A state (issue #19). AppState is its only
     /// mutator; no OS clipboard/file/network/notification capability is used.
     pub utility: UtilityContentState,
+    /// Fixture/live-backed capture state (issue #20). AppState is its only
+    /// mutator; adapters supply pixels or honest failures, never fabricated
+    /// permissions, screenshots or video.
+    pub capture: CaptureContentState,
 }
 
 impl Default for AppState {
@@ -405,6 +419,7 @@ impl Default for AppState {
             city: "Jakarta",
             media: MediaContentState::default(),
             utility: UtilityContentState::default(),
+            capture: CaptureContentState::default(),
         }
     }
 }
@@ -490,6 +505,15 @@ impl AppState {
             Intent::Notice(intent) => self.notifications.apply(intent),
             Intent::Media(intent) => self.media.apply(intent, &self.core),
             Intent::Utility(intent) => self.utility.apply(intent),
+            Intent::Capture(intent) => {
+                let env = CaptureEnv {
+                    core: &self.core,
+                    monitor: self.monitor,
+                    dpi: self.dpi_scale,
+                    clock: self.clock,
+                };
+                self.capture.apply(intent, &env);
+            }
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -551,6 +575,17 @@ impl AppState {
     /// Exact utility fingerprint the Golden Matrix asserts.
     pub fn utility_fingerprint(&self) -> Vec<String> {
         self.snapshot().utility.lines
+    }
+
+    /// Inject deterministic capture adapter inputs (issue #20). Adapters
+    /// supply results only; AppState remains the sole mutator (ADR-0005).
+    pub fn load_capture_fixture(&mut self, fixture: &CaptureFixture) {
+        self.capture.load_fixture(fixture);
+    }
+
+    /// Exact capture fingerprint the Golden Matrix asserts.
+    pub fn capture_fingerprint(&self) -> Vec<String> {
+        self.snapshot().capture.lines
     }
 
     /// Exact media fingerprint the Golden Matrix asserts.
@@ -701,6 +736,7 @@ impl AppState {
             notifications: self.notification_snapshot(),
             media,
             utility: self.utility.snapshot(),
+            capture: self.capture.snapshot(),
         }
     }
 }

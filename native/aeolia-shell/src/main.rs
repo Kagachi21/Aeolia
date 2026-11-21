@@ -14,6 +14,7 @@
 //! and exits nonzero on any mismatch.
 
 mod app_state;
+mod capture;
 mod clock;
 mod expanded_ui;
 mod geometry;
@@ -373,6 +374,49 @@ fn check_utility_step(label: &str, snapshot: &app_state::FrameSnapshot) {
     }
 }
 
+/// Deterministic capture output directory used only by `--self-test`. It is
+/// reset at the start of every run so file names and artifact counts are
+/// reproducible and stale PNGs cannot mask a failed write.
+fn capture_selftest_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("aeolia-capture-selftest")
+}
+
+/// Parse an inline capture fixture. Serde defaults cover every omitted field,
+/// so each step only states the scenario it actually exercises.
+fn capture_fixture(json: &str) -> crate::capture::CaptureFixture {
+    serde_json::from_str(json).expect("inline capture fixture must parse")
+}
+
+/// Fresh canonical state with an injected capture fixture and deterministic
+/// intents. Adapters only report results; `AppState::apply` owns mutation.
+fn capture_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_capture_fixture(&capture_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test capture intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable capture state for one deterministic step: every
+/// fingerprint line plus every real PNG path written by that step.
+fn check_capture_step(label: &str, snapshot: &app_state::FrameSnapshot, png_paths: &[String]) {
+    let c = &snapshot.capture;
+    println!("[capture {}] {}", label, c.summary());
+    for line in &c.lines {
+        println!("[capture {}] {line}", label);
+    }
+    for path in png_paths {
+        println!("[capture {}] PNG {}", label, path);
+    }
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -435,7 +479,7 @@ fn self_test(frames: u32) -> i32 {
     }
 
     let egui_ctx = egui::Context::default();
-    let (mut render_host, report) = match RenderHost::new(hwnd, initial_physical, egui_ctx) {
+    let (mut render_host, report) = match RenderHost::new(hwnd, initial_physical, egui_ctx, false) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("[FAIL] render host creation failed: {e}");
@@ -443,6 +487,7 @@ fn self_test(frames: u32) -> i32 {
         }
     };
     println!("[device] driver={} feature_level={:#x}", report.driver, report.feature_level);
+    println!("[glass] live={} note={}", report.glass_live, report.glass_note);
     println!("[device] D3D11 device={:#x} context={:#x} swapchain={:#x}", report.device, report.context, report.swapchain);
     println!("[device] D2D device={:#x} context={:#x} DWrite factory={:#x}", report.d2d_device, report.d2d_context, report.dwrite_factory);
     println!("[device] egui renderer initialized={} (input/draw only in Expanded Mode)", report.egui_renderer);
@@ -1422,9 +1467,128 @@ fn self_test(frames: u32) -> i32 {
     expect_utility!(snap.utility.lines.iter().any(|l| l.contains("water-day|day=2026-11-22|reset=true")),
         "daily reset recorded honestly");
 
+    // ---- Issue #20: deterministic capture pipeline walk -----------------
+    // The fixture backend writes REAL PNG bytes to a fixed temp directory.
+    // Every artifact is read back and its signature + IHDR dimensions checked;
+    // a lying outcome (blank/protected/denied/record) is a self-test failure.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Capture: full/area/window PNG bytes, cancel, protected/denied honesty, glass seam, record NO-GO");
+    macro_rules! expect_capture {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut failures)
+        };
+    }
+    let cap_dir = capture_selftest_dir();
+    if cap_dir.exists() {
+        std::fs::remove_dir_all(&cap_dir).expect("capture self-test dir must reset");
+    }
+    std::fs::create_dir_all(&cap_dir).expect("capture self-test dir must be created");
+    // Forward slashes are valid on Windows and need no JSON escaping.
+    let cap_dir_token = cap_dir.to_string_lossy().replace('\\', "/");
+    println!("[capture] deterministic output dir: {}", cap_dir.display());
+    let fixture_json = |seq: usize, extra: &str| -> String {
+        if extra.is_empty() {
+            format!(r#"{{"backend":"fixture","capture_dir":"{cap_dir_token}","file_seq":{seq}}}"#)
+        } else {
+            format!(r#"{{"backend":"fixture","capture_dir":"{cap_dir_token}","file_seq":{seq},{extra}}}"#)
+        }
+    };
+    let mut all_png_paths: Vec<String> = Vec::new();
+
+    // 1: full / area / window each write exactly one real, decodable PNG whose
+    //    dimensions match the deterministic fixture image (320x180).
+    for (step, intent_token, mode, seq) in [
+        ("01-full", "CaptureFull", "full", 1usize),
+        ("02-area", "CaptureArea", "area", 2usize),
+        ("03-window", "CaptureWindow", "window", 3usize),
+    ] {
+        let s = capture_self_test_state(&fixture_json(seq, ""), &[intent_token]);
+        let snap = s.snapshot();
+        let paths = s.capture.png_paths().to_vec();
+        all_png_paths.extend(paths.iter().cloned());
+        check_capture_step(step, &snap, &paths);
+        let c = &snap.capture;
+        expect_capture!(c.last_outcome == "ok", "capture outcome must be ok");
+        expect_capture!(c.last_mode == mode, "capture mode must match the tile");
+        expect_capture!(c.last_width == 320 && c.last_height == 180, "fixture PNG dimensions");
+        expect_capture!(paths.len() == 1, "exactly one real PNG written per capture");
+        if let Some(path) = paths.first() {
+            expect_capture!(path.ends_with(".png"), "artifact must be a .png file");
+            match capture::inspect_png(std::path::Path::new(path)) {
+                Ok((w, h)) => {
+                    println!("[capture {}] PNG verified: {}x{} {}", step, w, h, path);
+                    expect_capture!((w, h) == (320, 180), "PNG IHDR dimensions must match state");
+                }
+                Err(e) => {
+                    eprintln!("[capture {}] FAIL PNG verify: {}", step, e);
+                    failures += 1;
+                }
+            }
+        }
+        expect_capture!(c.lines.iter().any(|l| l.starts_with("capture-png|")), "PNG path fingerprint line");
+        expect_capture!(c.status_text.starts_with(capture::CAP_SAVED_PREFIX), "saved status prefix");
+    }
+
+    // 2: Esc-in-area-cancel reports 'Dibatalkan' and writes no file.
+    let s = capture_self_test_state(&fixture_json(4, r#""area_cancel":true"#), &["CaptureArea"]);
+    let snap = s.snapshot();
+    check_capture_step("04-area-cancel", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.last_outcome == "cancelled", "area cancel outcome");
+    expect_capture!(snap.capture.status_text == capture::CAP_CANCELLED, "exact cancel string");
+    expect_capture!(snap.capture.last_path.is_empty() && s.capture.png_paths().is_empty(), "cancel writes no file");
+
+    // 3: protected / denied / blank / missing adapters never claim success.
+    for (step, extra, intent_token, expected) in [
+        ("05-protected", r#""window_protected":true"#, "CaptureWindow", "protected"),
+        ("06-denied", r#""screen_denied":true"#, "CaptureFull", "denied"),
+        ("07-blank-window", r#""window_blank":true"#, "CaptureWindow", "blank-window"),
+        ("08-no-window", r#""window_missing":true"#, "CaptureWindow", "no-window"),
+    ] {
+        let s = capture_self_test_state(&fixture_json(8, extra), &[intent_token]);
+        let snap = s.snapshot();
+        check_capture_step(step, &snap, s.capture.png_paths());
+        expect_capture!(snap.capture.last_outcome == expected, "honest adapter failure outcome");
+        expect_capture!(snap.capture.last_width == 0 && snap.capture.last_height == 0, "no image on failure");
+        expect_capture!(s.capture.png_paths().is_empty(), "failed capture writes no PNG");
+        expect_capture!(!snap.capture.status_text.starts_with(capture::CAP_SAVED_PREFIX), "no false saved status");
+    }
+
+    // 4: record screen stays an honest NO-GO: no encoder, no MP4/WebM, no PNG
+    //    sequence renamed as a video, and supported=false in the snapshot.
+    let s = capture_self_test_state(&fixture_json(9, ""), &["CaptureRecord"]);
+    let snap = s.snapshot();
+    check_capture_step("09-record-nogo", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.last_outcome == "record-no-go", "record outcome is NO-GO");
+    expect_capture!(!snap.capture.record_supported, "record is unsupported");
+    expect_capture!(snap.capture.record_error == capture::CAP_RECORD_NOGO, "exact record NO-GO string");
+    expect_capture!(snap.capture.record_note == capture::CAP_RECORD_HINT, "exact no-fabrication note");
+    expect_capture!(snap.capture.last_path.is_empty() && s.capture.png_paths().is_empty(), "record writes no file");
+
+    // 5: one desktop sample feeds the glass seam as raw RGBA (never base64).
+    let s = capture_self_test_state(&fixture_json(10, ""), &["CaptureGlassSample"]);
+    let snap = s.snapshot();
+    check_capture_step("10-glass-sample", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.glass_origin == "desktop", "glass origin is the desktop");
+    expect_capture!(snap.capture.glass_supported, "glass sampling is supported");
+    expect_capture!(!snap.capture.glass_base64, "no base64 frame stream on the glass seam");
+    expect_capture!(snap.capture.glass_hash.len() == 16, "raw-byte hash is present");
+    expect_capture!(snap.capture.glass_width == 64 && snap.capture.glass_height == 64, "glass sample dimensions");
+
+    // 6: Buka folder is an intent-only result; no shell verb runs in self-test.
+    let s = capture_self_test_state(&fixture_json(11, ""), &["CaptureFolder"]);
+    let snap = s.snapshot();
+    check_capture_step("11-open-folder", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.folder_path == cap_dir_token, "folder path echoes the fixture dir");
+
+    expect_capture!(all_png_paths.len() == 3, "full/area/window must write exactly three real PNGs");
+    println!("[capture] real PNG artifacts ({}):", all_png_paths.len());
+    for path in &all_png_paths {
+        println!("[capture] {path}");
+    }
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
@@ -1435,11 +1599,41 @@ fn self_test(frames: u32) -> i32 {
         println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
         println!("[PASS] Utility panels A: exact Web/Shelf/Clipboard/Timer/Reminders/Water strings, intent-only controls and fixture-day reset; no OS state fabricated.");
         println!("[NOTE] Utility: no embedded browser or network request, no real desktop file, no real clipboard write or Ctrl+V auto-paste, no OS notification and no WebAudio/740 Hz playback in the native build.");
+        println!("[PASS] Capture: full/area/window wrote real, signature-checked PNGs; cancel/protected/denied/blank/no-window stay honest with no file; glass seam is raw RGBA with no base64; record is an honest NO-GO.");
+        println!("[NOTE] Capture: matrix/self-test use deterministic fixture pixels, not live desktop pixels; live GDI capture and the D3D11 glass seam only run in the interactive Windows shell. No MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
     println!("============================================================");
     if failures > 0 { 4 } else { 0 }
+}
+
+/// Grab one live desktop sample and feed it into the D3D11 glass texture.
+/// Raw RGBA bytes stay inside the render host; AppState records only honest
+/// provenance metadata so the snapshot can never claim more than happened.
+fn refresh_live_glass(hwnd: HWND, host: &mut RenderHost, state: &mut AppState) {
+    let monitor = shell::monitor_dip(hwnd);
+    let physical = geometry::logical_to_physical(
+        geometry::LogicalRect {
+            x: 0,
+            y: 0,
+            width: monitor.width.max(1) as u32,
+            height: monitor.height.max(1) as u32,
+        },
+        shell::dpi_scale(hwnd),
+    );
+    let sample = match capture::live_glass_sample(physical) {
+        Ok(s) => s,
+        Err(e) => {
+            state.capture.record_live_glass(capture::GlassSample::empty(&e));
+            return;
+        }
+    };
+    if let Err(e) = host.refresh_glass(&sample) {
+        state.capture.record_live_glass(capture::GlassSample::empty(&e));
+        return;
+    }
+    state.capture.record_live_glass(sample);
 }
 
 /// Interactive-only persistence: save after a render if egui emitted a
@@ -1493,7 +1687,7 @@ fn run_interactive() -> i32 {
     println!("[shell] native island running: click Pill or rest the cursor to open; Escape, close button or mouse-leave to return.");
 
     let egui_ctx = egui::Context::default();
-    let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx) {
+    let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx, true) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("[FAIL] render host creation failed: {e}");
@@ -1501,11 +1695,13 @@ fn run_interactive() -> i32 {
         }
     };
     println!("[device] driver={} feature_level={:#x} glass={}", report.driver, report.feature_level, report.glass_shader);
+    println!("[glass] live={} note={}", report.glass_live, report.glass_note);
 
     let mut state = AppState::default();
     state.replace_core(persisted);
     state.monitor = live_monitor;
     state.dpi_scale = live_scale;
+    refresh_live_glass(hwnd, &mut render_host, &mut state);
     shell::set_mode(state.mode);
     unsafe {
         SetTimer(Some(hwnd), CLOCK_TIMER_ID as usize, 1000, None);
@@ -1517,6 +1713,7 @@ fn run_interactive() -> i32 {
             match msg.message {
                 WM_TIMER if msg.wParam.0 == CLOCK_TIMER_ID as usize => {
                     state.advance();
+                    refresh_live_glass(hwnd, &mut render_host, &mut state);
                     let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
                     persist_if_changed(&store, &mut last_saved, &state.core);
                     if let Err(e) = rendered {

@@ -6,6 +6,7 @@
 //! Mode is active, so Pill click-through/egui gating is untouched.
 
 use crate::app_state::{FrameSnapshot, InputEvent, Intent};
+use crate::capture::CaptureIntent;
 use crate::panels::{self, PanelId};
 use crate::settings::{SettingIntent, SettingsPage};
 use crate::utility::UtilityIntent;
@@ -74,6 +75,7 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
                 Some(PanelId::Timer) => draw_timer(ui, snapshot, &mut intents),
                 Some(PanelId::Reminders) => draw_reminders(ui, snapshot, &mut intents),
                 Some(PanelId::Water) => draw_water(ui, snapshot, &mut intents),
+                Some(PanelId::Capture) => draw_capture(ui, snapshot, &mut intents),
                 Some(_) => draw_stub(ui, snapshot),
                 None => {
                     ui.label("Expanded Mode");
@@ -507,6 +509,37 @@ fn draw_water(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Int
         }
     });
     ui.small(crate::utility::REMINDER_NATIVE_NOTE);
+}
+
+/// Capture panel (issue #20). Four exact working-tree tiles, the Ctrl+Shift+S
+/// hint, the honest status line and Buka folder. Every tile only emits an
+/// intent; the AppState adapter owns the result. Record stays a NO-GO tile.
+fn draw_capture(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let c = &snapshot.capture;
+    ui.horizontal(|ui| {
+        ui.strong(c.title);
+        ui.label(c.sub);
+        ui.label(c.shortcut_hint);
+    });
+    ui.horizontal(|ui| {
+        if ui.button(c.full_label).clicked() {
+            intents.push(Intent::Capture(CaptureIntent::FullScreen));
+        }
+        if ui.button(c.area_label).clicked() {
+            intents.push(Intent::Capture(CaptureIntent::Area));
+        }
+        if ui.button(c.window_label).clicked() {
+            intents.push(Intent::Capture(CaptureIntent::Window));
+        }
+        if ui.button(c.record_label).on_hover_text(&c.record_note).clicked() {
+            intents.push(Intent::Capture(CaptureIntent::RecordScreen));
+        }
+    });
+    ui.label(&c.status_text);
+    if ui.small_button(c.folder_label).clicked() {
+        intents.push(Intent::Capture(CaptureIntent::OpenFolder));
+    }
+    ui.small(&c.record_note);
 }
 
 fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {

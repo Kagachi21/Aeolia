@@ -7000,6 +7000,297 @@
       "evidence": {
         "note": "Daily reset depends only on the fixture day, never the host clock."
       }
+    },
+    {
+      "id": "CAPTURE-FULL-001",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/renderer/index.html:380-391; src/main/hotkey.rs:14; src/main/capture.ts:20",
+      "trigger": "open the Capture tab and request a full-screen capture with the deterministic fixture backend",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureFull"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=full|outcome=ok|supported=true|width=320|height=180|file=Aeolia_20261121_094100.png|dir=Pictures/Aeolia|source=fixture|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Matrix rows use the fixture backend and never write to disk (wrote_png=false)." }
+    },
+    {
+      "id": "CAPTURE-AREA-002",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/renderer/capture-overlay.html:18; src/main/capture.ts:30-62",
+      "trigger": "request an area capture with a display-relative logical selection",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureArea"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=area|outcome=ok|supported=true|width=320|height=180|file=Aeolia_20261121_094100.png|dir=Pictures/Aeolia|source=fixture|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Area selection is resolved in pure geometry; no overlay window is created in matrix mode." }
+    },
+    {
+      "id": "CAPTURE-WINDOW-003",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/main/capture.ts:74,89-91",
+      "trigger": "request a window capture with a real target window rectangle",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureWindow"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=window|outcome=ok|supported=true|width=320|height=180|file=Aeolia_20261121_094100.png|dir=Pictures/Aeolia|source=fixture|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Window rectangle is clamped to the owning monitor before the adapter runs." }
+    },
+    {
+      "id": "CAPTURE-AREA-CANCEL-004",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/renderer/capture-overlay.html:18; src/main/capture.ts:142",
+      "trigger": "press Esc while selecting an area -> honest cancellation, no file",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureArea"] },
+        "capture": { "area_cancel": true }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=area|outcome=cancelled|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=overlay|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Cancel reports 'Dibatalkan' in the panel status and produces no PNG." }
+    },
+    {
+      "id": "CAPTURE-PROTECTED-005",
+      "panel": "Expanded/Capture",
+      "source_pointer": "ADR-0005 protected-content honesty; src/main/capture.ts:74",
+      "trigger": "window adapter returns a protected/black frame -> honest failure, no fabricated success",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureWindow"] },
+        "capture": { "window_protected": true }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=window|outcome=protected|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=true|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "GDI black frames from protected overlays are never reported as captured images." }
+    },
+    {
+      "id": "CAPTURE-DENIED-006",
+      "panel": "Expanded/Capture",
+      "source_pointer": "ADR-0005 permission honesty; src/main/capture.ts:74",
+      "trigger": "screen adapter is denied by policy -> honest denied state, no black PNG",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureFull"] },
+        "capture": { "screen_denied": true }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=full|outcome=denied|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Denied capture produces an honest error string; it never fabricates a permission grant." }
+    },
+    {
+      "id": "CAPTURE-GLASS-007",
+      "panel": "Expanded/Capture",
+      "source_pointer": "desktopGlass.ts parity; GlassGPU.hlsl glass sampler; ADR-0003 shader source of truth",
+      "trigger": "sample one desktop frame for the D3D11 glass texture (raw RGBA, no base64)",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureGlassSample"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=full|outcome=unknown-mode|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=none|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "The glass seam carries raw bytes plus a FNV-1a byte hash; no base64 frame string crosses a boundary and HLSL is untouched." }
+    },
+    {
+      "id": "CAPTURE-RECORD-NOGO-008",
+      "panel": "Expanded/Capture",
+      "source_pointer": "ADR-0005 honest NO-GO; src/renderer/index.html:387",
+      "trigger": "press the Record screen tile -> honest NO-GO with no MP4/WebM and no renamed PNG",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureRecord"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=record|outcome=record-no-go|supported=false|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": { "note": "Record is supported=false and produces no file; no encoder is claimed." }
     }
   ]
 }
