@@ -82,18 +82,26 @@ CI/QA should use `--self-test`.
   ships no ICU locale data; full locale-data support (other locales, calendar
   variants) is future work. The current default is faithful, including `Mei`,
   `Agu`, `Okt`.
-- **Geometry floor vs settings default.** The working-tree settings default is
-  `pill: {width:150, height:36}` (`src/main/settings.ts:120`); the effective
-  logical height is floored at 39 by `src-tauri/src/geometry.rs:89` (Electron
-  frameless-window minimum). This crate implements the effective 150x39 target
-  from the ticket brief.
-- **Click-through policy discrepancy.** The issue/spec and this ticket require
-  Pill click-through; the current Electron/Tauri code actually gates
-  `WS_EX_TRANSPARENT` on the `mini` state (OS research notes, `events.rs:100-110`).
-  This crate follows the ticket requirement and flags the divergence for
-  acceptance sign-off. Live mouse pass-through on a layered swap-chain window
-  still needs a human check; the self-test verifies the style bits, not the
-  desktop hit result.
+- **Pill height 39 vs settings default 36 (contract conflict flagged).** The
+  working-tree default is `pill: {width:150, height:36}` (`src/main/settings.ts:120`).
+  The Electron tree deliberately drops `WS_THICKFRAME` (`main.ts:107-109,130`,
+  `thinFrame.ts:26-31`) to escape Windows' 39 px `SM_CYMINTRACK` clamp, while a
+  throwaway QA probe (`_probe-clickthrough.js`) still observes a 39 px window.
+  The Tauri port floors **only the Pill** height at 39
+  (`src-tauri/src/geometry.rs:89`, `.max(39)`); the 14 px `mini` notch is not
+  floored there. This crate implements the ticket's explicit **effective
+  150x39** target via the single `PILL_LOGICAL_HEIGHT` constant, so accepting a
+  36 px rule later is a one-line change. Needs one acceptance decision.
+- **Click-through policy discrepancy (contract conflict flagged).** Issue #11
+  and spec story 17 require Pill click-through; the working tree is unambiguous
+  the other way: `syncClickThrough(state)` calls `setClickThrough(state === 'mini')`
+  (`src/main/main.ts:356-368`), with the Pill body being the click-to-open target
+  and Mic/Cam capsules needing real clicks. This crate follows the ticket
+  requirement (Pill = layered + transparent) and flags the divergence for
+  acceptance sign-off, so QA asserts one consistent contract rather than
+  silently drifting from parity. Live mouse pass-through on a layered swap-chain
+  window still needs a human check; the self-test verifies the style bits, not
+  the desktop hit result.
 - **Swap chain resize / device loss** are out of scope; the self-test keeps a
   fixed 150x39 back buffer while the pure probe verifies alternate geometry
   outcomes.
