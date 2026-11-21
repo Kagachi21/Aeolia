@@ -26,6 +26,7 @@ use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
 };
+use crate::notifications::NotificationFixture;
 use crate::panels;
 use crate::pill_content::PillFixture;
 use serde::{Deserialize, Serialize};
@@ -104,6 +105,10 @@ pub struct RowFixture {
     /// values, so all 27 earlier rows keep their exact verdicts.
     #[serde(default)]
     pub pill: PillFixture,
+    /// Optional issue #17 notification inputs. Defaults to an inert adapter
+    /// (no notices, no banner, no live DB), so earlier rows keep their verdicts.
+    #[serde(default)]
+    pub notifications: NotificationFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -236,6 +241,11 @@ pub struct RowExpected {
     /// asserts only the state it is about; `content_line` is the full string.
     #[serde(default)]
     pub pill: Option<PillExpected>,
+    /// Issue #17: exact, ordered notification fingerprint. Every line is an
+    /// exact string or state fact produced by the same canonical AppState the
+    /// runtime renders; no screenshot is compared.
+    #[serde(default)]
+    pub notification_fingerprint: Option<Vec<String>>,
 }
 
 /// Exact Pill content assertions (issue #16). Compared against the immutable
@@ -580,6 +590,8 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // Inject Pill content inputs, then arm greeting / meeting edge exactly as
     // a fresh launch does. Earlier rows use the default fixture (no change).
     state.load_pill_fixture(&row.fixture.pill);
+    // Issue #17: inject fixture events/results only. No live DB or OS focus.
+    state.load_notification_fixture(&row.fixture.notifications);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -790,6 +802,28 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // ---- Optional issue #16 Pill content assertions ----
     if let Some(expected) = &row.expected.pill {
         failures.extend(expected.mismatches(&snapshot.pill));
+    }
+
+    // ---- Optional issue #17 notification assertions ----
+    if let Some(expected) = &row.expected.notification_fingerprint {
+        let got = state.notification_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "notification_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "notification_fingerprint length: expected {}, got {}",
+                    expected.len(),
+                    got.len()
+                ));
+            }
+        }
     }
 
     RowResult { id: row.id.clone(), failures }
@@ -1086,6 +1120,93 @@ mod tests {
         });
         let result = evaluate_row(&row);
         assert!(result.passed(), "Pill intents must parse and mutate canonical state: {:?}", result.failures);
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_notification_fingerprint() {
+        use crate::notifications::ToastRow;
+
+        let mut row = synthetic_row();
+        row.fixture.notifications.toasts = vec![ToastRow {
+            id: "1".into(),
+            aumid: "5319275A.WhatsAppDesktop!App".into(),
+            at: "134000000000000000".into(),
+            payload: "<toast><text>Halo</text><text>Dunia</text></toast>".into(),
+        }];
+        row.fixture.interaction.intents = vec!["PollToasts".into()];
+
+        // Compute the correct fingerprint from the same canonical path the
+        // runtime uses, then prove the probe accepts it and rejects drift.
+        let mut state = AppState::with_fixture(
+            crate::geometry::GeometrySettings::default(),
+            row.fixture.monitor.into(),
+            row.fixture.dpi_scale,
+            vec![row.fixture.clock.into()],
+        );
+        state.load_notification_fixture(&row.fixture.notifications);
+        for token in &row.fixture.interaction.intents {
+            state.apply(Intent::parse(token).expect("notification intent parses"));
+        }
+        let correct = state.notification_fingerprint();
+        row.expected.notification_fingerprint = Some(correct.clone());
+        assert!(
+            evaluate_row(&row).passed(),
+            "the canonical notification fingerprint must satisfy the probe"
+        );
+
+        let mut wrong = row;
+        let lines = wrong.expected.notification_fingerprint.as_mut().unwrap();
+        lines[0] = "banner|active=false|title=WRONG".into();
+        let result = evaluate_row(&wrong);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("notification_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_dishonest_focus_and_meeting_hold() {
+        use crate::notifications::ToastRow;
+
+        let mut row = synthetic_row();
+        row.fixture.notifications.toasts = vec![ToastRow {
+            id: "1".into(),
+            aumid: "WhatsApp".into(),
+            at: "134000000000000000".into(),
+            payload: "<toast><text>Halo</text><text>Dunia</text></toast>".into(),
+        }];
+        row.fixture.notifications.meeting = true;
+        row.fixture.interaction.intents = vec!["PollToasts".into(), "NoticeOpen".into()];
+
+        let mut state = AppState::with_fixture(
+            crate::geometry::GeometrySettings::default(),
+            row.fixture.monitor.into(),
+            row.fixture.dpi_scale,
+            vec![row.fixture.clock.into()],
+        );
+        state.load_notification_fixture(&row.fixture.notifications);
+        for token in &row.fixture.interaction.intents {
+            state.apply(Intent::parse(token).expect("notification intent parses"));
+        }
+        let correct = state.notification_fingerprint();
+        // Native focus is simulated: focused must be false and nothing held.
+        assert!(correct.iter().any(|l| l.starts_with("launch|") && l.contains("focused=false")));
+        assert!(correct.iter().any(|l| l.starts_with("meeting|") && l.contains("held=false")));
+        row.expected.notification_fingerprint = Some(correct.clone());
+        assert!(evaluate_row(&row).passed());
+
+        let mut lying = row;
+        let launch_line = lying
+            .expected
+            .notification_fingerprint
+            .as_ref()
+            .unwrap()
+            .iter()
+            .position(|l| l.starts_with("launch|"))
+            .unwrap();
+        lying.expected.notification_fingerprint.as_mut().unwrap()[launch_line] =
+            correct[launch_line].replace("focused=false", "focused=true");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("notification_fingerprint")));
     }
 
     #[test]
