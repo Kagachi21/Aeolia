@@ -1,4 +1,4 @@
-# aeolia-shell — native shell, clock Pill, Expanded Mode, Settings, content and capture (issues #11-#20)
+# aeolia-shell — native shell, clock Pill, Expanded Mode, Settings, content, capture and external extras (issues #11-#22)
 
 Production native Windows app skeleton for the Dynamic Island migration. This
 is **not** the throwaway composition prototype: module names describe the real
@@ -14,7 +14,7 @@ if `cargo` is not on PATH):
 ```bash
 cargo build                       # runs the shader adapter + hash gate
 cargo test                        # unit tests (geometry, clock, AppState, Pill content, Golden Matrix + negative proofs)
-cargo run -- --self-test          # deterministic Pill/content/panels/Settings/notifications/media/utility + capture PNG fixtures; exits 0 on success
+cargo run -- --self-test          # deterministic Pill/content/panels/Settings/notifications/media/utility/capture/extras fixtures; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
@@ -71,7 +71,9 @@ CI/QA should use `--self-test`.
    the Settings tile and switches one by one. Every other panel reports
    `not implemented in the native build yet` instead of pretending to work. No
    meeting/media/download/weather data is fabricated; weather and next-event
-   stay empty because the working-tree defaults disable them.
+   stay empty under the working-tree defaults (`weatherEnabled: false`,
+   `calendarIcalUrl: ''`) and are populated only by recorded external-extras
+   fixtures (issue #22).
 8. **Measured Expanded geometry.** `src/geometry.rs::expanded_bounds` uses the
    active panel's content height, the 28 px tab strip and 10 px padding, then
    clamps to 72..=420 before applying the same DPI, anchor, drag-offset and
@@ -84,11 +86,10 @@ CI/QA should use `--self-test`.
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
 11. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
-    holds 54 rows: the four PILL-CLOCK rows, eight issue-#13 rows (open, close,
-    egui gating, tab switch, All-panels, lastTab restore, Today strings, honest
-    stub), five issue-#14 rows and ten issue-#15 Settings page rows, plus 27
-    issue-#16 Pill content rows (battery, islandContent modes, bar order,
-    greeting, companion, media marquee, mic/cam capsules, meeting + chat grace).
+    holds 122 rows: the original 107 rows (Pill clock, issue-#13 panels,
+    Settings, Pill content, notifications, media, utility, capture and
+    Controls) plus 15 issue-#22 external-extras rows (14 source/state rows and
+    one Today integration row).
     `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
     a machine-readable verdict and `cargo test` proves the probe fails on a
     wrong string, wrong state, wrong geometry, wrong Pill content value or
@@ -134,6 +135,16 @@ CI/QA should use `--self-test`.
     never produce a fake image. Record screen stays an honest **NO-GO**: no
     MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.
     `AppState` remains the sole mutator; the panel only emits intents.
+15. **External extras (issue #22).** `src/extras.rs` records the Open-Meteo
+    request URL and weather-code thresholds, the iCal VEVENT unfolding/parse
+    contract, the Downloads suffix filter and the 5-minute resume threshold.
+    Exact Today weather/agenda strings and service-bar notice/action strings
+    are derived from recorded adapter results plus canonical `CoreSettings`
+    and the fixture clock. Success, loading/empty and failure states are
+    distinct and honest; no live HTTP request, real Downloads folder, OS
+    notification or device lock event is used in the gates. The self-test
+    walks 14 deterministic steps and the Golden Matrix has 15 `EXTRAS-*`
+    rows. Contract details and source conflicts are recorded below.
 
 ## Golden Matrix contract (`aeolia.golden-matrix.v1`)
 
@@ -197,6 +208,74 @@ protected-content and denied failures, the live glass sampling seam and the
 record-screen NO-GO. A negative proof (`golden_probe_detects_a_lying_capture_fingerprint`)
 fails the gate if a row claims a PNG was written in matrix mode or claims video
 recording is supported.
+
+### Optional issue #22 external-extras fields (same `aeolia.golden-matrix.v1` schema)
+
+| Field | Where | Meaning |
+| --- | --- | --- |
+| `extras` | `fixture` | Recorded adapter results only: `weather` (`city`, `attempted`, `http_status`, `body`, `error`), `calendar` (`attempted`, `http_status`, `body`, `error`, `tz_offset_minutes`), `download.observed` (filenames), `resume` (`observed`, `away_minutes`). Defaults are inert (disabled sources, no response, no file, no device event), so all 107 earlier rows keep their verdicts. |
+| `extras_fingerprint` | `expected` | Exact ordered lines: `extras-native|...`, `weather-request|...`, `calendar-request|...`, `extras-weather|...`, `extras-weather-display|...`, optional `extras-weather-notice|...`, `extras-calendar|...`, one `extras-calendar-event|...` per event, `extras-calendar-display|...`, `extras-download|...`, optional `extras-download-notice|...`, `extras-resume|...`, optional `extras-resume-notice|...`, `extras-service|...`, then recorded transition lines. |
+| `extras_strings` | `expected` | Exact `weather_text` (`calWeather`), `next_event_text` (`calNextEvent`), settings status strings, service-bar text/action/dismiss, `last_download`, `resume_offer`, `notice_lines` (`app|title|body`) and `request_lines`. |
+
+The 15 `EXTRAS-*` rows cover weather success/rain/empty/loading/malformed/offline,
+iCal success/empty/failure, Downloads success/empty, resume success/empty/dismiss
+and one Expanded Today integration row. Negative proofs
+(`golden_probe_detects_a_lying_extras_fingerprint`,
+`golden_probe_detects_wrong_extras_strings`) fail the gate on a falsified
+request URL, a fabricated resume offer or a wrong weather string.
+
+#### Recorded request/parse contracts and honest gaps
+
+- **Weather request** (`src/main/extras.ts:258-269`):
+  `https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,weather_code&forecast_days=1&timezone=auto`,
+  nine cities from `CITY_COORDS`, unknown city falls back to `Jakarta`, refreshed
+  every 10 minutes. The native module records this URL but never fetches it.
+- **Weather parse** (`extras.ts:275-283`): `Math.round(temperature_2m ?? 0)`,
+  `weather_code ?? 0`, rain for codes `51..=82`, then `Hujan`/`Berawan`/`Cerah`.
+  Working-tree empty states `Memuat cuaca…` (never fetched) and
+  `Cuaca tidak tersedia` (error) are exact; a rain alert is recorded as
+  `Cuaca|Hujan diperkirakan|{city}: {temp}°C. Bawa payung.` only when
+  `weatherRainAlert` is on.
+- **iCal parse** (`extras.ts:291-310`): line unfolding, `DTSTART`/`SUMMARY` per
+  `VEVENT`, UTC basic timestamp `YYYYMMDDTHHMMSSZ`, start sort, 40-event cap.
+  Next-event display uses the exact `countdownTo` text (`XjYm lagi`/`Xm lagi`),
+  `(Tanpa judul)` fallback, `HH.MM` with the recorded UTC offset, and the
+  `Agenda gagal dimuat: ` failure prefix. Refreshed every 10 minutes.
+- **Downloads** (`extras.ts:331-345`): `.crdownload`/`.tmp` are ignored and
+  `notifyDownloads` gates both `lastDownload` and the recorded
+  `Unduhan|Berkas selesai|{filename}` notice. No real folder is watched and no
+  file is created, renamed or deleted.
+- **Resume** (`extras.ts:384-392`): a lock/suspend followed by unlock/resume
+  with `notifyResumeMusic` and at least 5 minutes away records the exact
+  `Musik|Lanjutkan musik?|Anda pergi {n} menit. Putar ulang dari panel Music.`
+  notice, `Kembali online. Lanjutkan musik?` service text, and the
+  `Lanjutkan musik` / `Abaikan` actions. No device event, media playback or
+  meeting/app state is claimed.
+
+Source conflicts preserved honestly (actual behavior wins; no user-visible
+string was silently rewritten):
+
+1. `src/main/extras.ts:291-292` documents the iCal reader as reading
+   `DTSTART/DTEND/SUMMARY`, but the implementation at `:301-308` reads only
+   `DTSTART` and `SUMMARY`. The native port matches the implementation; `DTEND`
+   stays unread.
+2. A malformed weather body throws a V8 `SyntaxError` in the working tree whose
+   message text is engine/version dependent. The native port uses the honest,
+   deterministic string `invalid JSON response` (not a working-tree user
+   string) and still renders the exact `Cuaca tidak tersedia` empty state.
+3. `ExtrasState.online` and the 15 s `https://www.google.com/generate_204`
+   check (`extras.ts:237-256,367`) are recorded as a timing contract only. The
+   native build never claims online/offline state, so the working tree's
+   offline gating of the resume accept button is not fabricating a network
+   result here; the resume prompt/action strings are recorded without one.
+4. Working-tree weather uses `load().prayerCity` (`extras.ts:266`) while the
+   Today city caption comes from the same store through `AppState.city`. Since
+   `prayerCity` lives in `CoreStore`, not `CoreSettings`, and Settings is out
+   of scope for #22, `ExtrasFixture.weather.city` records the request city at
+   fetch time (default `Jakarta`) and no second canonical city is introduced.
+5. iCal timestamps are parsed only in the UTC basic format accepted by the
+   working-tree regex; other formats are skipped rather than guessed, and the
+   local `HH.MM` display uses a recorded `tz_offset_minutes` (default 0).
 
 ### Adding rows in a later ticket
 
@@ -283,8 +362,9 @@ named in the failure detail; none mutates a production row.
 [capture 09-record-nogo] capture-result|mode=record|outcome=record-no-go|supported=false|file=-|...|wrote_png=false
 [capture 10-glass-sample] capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64
 [capture] real PNG artifacts (3): 000001/000002/000003_Aeolia_20261121_094100.png (signature + IHDR verified)
-[PASS] self-test complete: 4 Pill frames + 23 Pill content + 6 transitions + 12 Settings + 12 notices + 14 media + 15 utility + 11 capture steps.
-[PASS] Golden Matrix: 85 existing rows + 8 capture rows = 93, 0 failed.
+[extras 12-resume-success] weather='' calendar='' download='' resume=offered notices=1
+[PASS] self-test complete: 4 Pill frames + 23 Pill content + 6 transitions + 12 Settings + 12 notices + 14 media + 15 utility + 11 capture + 9 Controls + 14 Extras steps.
+[PASS] Golden Matrix: 107 existing rows + 15 Extras rows = 122, 0 failed.
 ```
 
 ## Non-goals / honest gaps
@@ -341,6 +421,13 @@ named in the failure detail; none mutates a production row.
   back to the procedural 64x64 gradient and is reported honestly as not live.
   No auto-paste of a captured image is performed. Shader sources and hashes
   are untouched (ADR-0003/0005).
+- **External extras are recorded, never live (issue #22).** No Open-Meteo or
+  iCal HTTP request, no real Downloads folder watcher, no OS notification and
+  no device lock/suspend/resume event runs in the gates or the interactive
+  shell. Notice strings are recorded exactly but never delivered; weather city,
+  download filenames and resume durations come only from fixtures. See the
+  source-conflict list above for the `DTEND`, V8 error-text, online-check,
+  `prayerCity` and timestamp-format gaps.
 - **DirectComposition is deferred** (ADR-0005); this is the HWND swap-chain
   baseline.
 
@@ -377,6 +464,7 @@ native/aeolia-shell/
   src/notifications.rs       issue #17 fixture-backed notification banner/service/toast/panel
   src/media.rs               issue #18 fixture-backed media/lyrics/colors/adhan + Music/Sholat
   src/utility.rs             issue #19 fixture-backed Web/Shelf/Clipboard/Timer/Reminders/Water
+  src/extras.rs              issue #22 weather/iCal/downloads/resume request+parse contracts and recorded notices
   src/panels.rs              tab registry, exact labels, Today fixture strings, content heights
   src/expanded_ui.rs         egui tab strip / Today / grid; returns intents, owns no state
   src/geometry.rs            pure Pill + measured Expanded geometry, DPI/monitor clamp

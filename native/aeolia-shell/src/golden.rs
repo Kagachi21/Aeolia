@@ -24,6 +24,7 @@ use crate::app_state::{AppState, Intent};
 use crate::clock::{self, ClockSnapshot};
 use crate::capture::CaptureFixture;
 use crate::controls::ControlsFixture;
+use crate::extras::ExtrasFixture;
 use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
@@ -131,6 +132,11 @@ pub struct RowFixture {
     /// so all 93 earlier rows keep their exact verdicts.
     #[serde(default)]
     pub controls: ControlsFixture,
+    /// Optional issue #22 external-extras inputs. Defaults to the inert
+    /// adapter (no weather/iCal response, no download, no resume event), so all
+    /// 107 earlier rows keep their exact verdicts.
+    #[serde(default)]
+    pub extras: ExtrasFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -309,6 +315,13 @@ pub struct RowExpected {
     /// Issue #21: exact Controls panel and Keys page strings.
     #[serde(default)]
     pub controls_strings: Option<ControlsStringsExpected>,
+    /// Issue #22: exact ordered external-extras fingerprint (recorded request
+    /// shapes, weather/iCal parse results, download/resume outcomes, notices).
+    #[serde(default)]
+    pub extras_fingerprint: Option<Vec<String>>,
+    /// Issue #22: exact external-extras user-visible strings.
+    #[serde(default)]
+    pub extras_strings: Option<ExtrasStringsExpected>,
 }
 
 /// Exact Music panel strings from `MediaSnapshot::music`.
@@ -468,6 +481,34 @@ pub struct ControlsStringsExpected {
     pub capture_row_default: String,
     pub keys_note: String,
     pub system_note: String,
+}
+
+/// Exact external-extras strings (issue #22), all derived from the same pure
+/// module the runtime renders. Source pointers are in `extras.rs`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ExtrasStringsExpected {
+    /// Today `calWeather` (`src/renderer/panels.ts:787-790`).
+    pub weather_text: String,
+    /// Today `calNextEvent` (`src/renderer/panels.ts:792-808`).
+    pub next_event_text: String,
+    /// Settings Calendar readout (`src/settings/settings.ts:541-546`).
+    pub weather_status: String,
+    pub calendar_status: String,
+    /// Settings Meetings readout line (`src/settings/settings.ts:537`).
+    pub resume_status: String,
+    /// Service-bar resume variant (`src/renderer/renderer.ts:619-625`).
+    pub service_text: String,
+    /// `src/renderer/index.html:202-203`.
+    pub service_action: String,
+    pub service_dismiss: String,
+    /// `src/main/extras.ts:340-341`.
+    pub last_download: String,
+    pub resume_offer: bool,
+    /// Recorded `app|title|body` notice strings, never delivered.
+    pub notice_lines: Vec<String>,
+    /// Recorded request URL shapes.
+    pub request_lines: Vec<String>,
 }
 
 /// Exact Pill content assertions (issue #16). Compared against the immutable
@@ -825,6 +866,10 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // Issue #21: inject Controls / OS adapter fixture results only. No real
     // hotkey, media keystroke, monitor query or working-set trim is touched.
     state.load_controls_fixture(&row.fixture.controls);
+    // Issue #22: inject recorded weather/iCal/download/resume adapter results
+    // only. No live HTTP request, Downloads watcher, OS notice or device lock
+    // event is touched.
+    state.load_extras_fixture(&row.fixture.extras);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -940,7 +985,12 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         }
     }
     if let Some(expected) = &row.expected.today_strings {
-        let today = panels::build_today(&snap, state.city, state.task_count);
+        let mut today = panels::build_today(&snap, state.city, state.task_count);
+        // Today weather/agenda come from the same extras view the renderer
+        // reads (issue #22); rows without an extras fixture stay empty.
+        let extras_view = state.extras_snapshot();
+        today.weather = extras_view.weather_text.clone();
+        today.next_event = extras_view.next_event_text.clone();
         let got = TodayStringsExpected {
             cal_date: today.cal_date,
             cal_city: today.cal_city,
@@ -1286,6 +1336,48 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         };
         if &got != expected {
             failures.push(format!("controls_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+
+    // ---- Optional issue #22 external-extras assertions ----
+    if let Some(expected) = &row.expected.extras_fingerprint {
+        let got = state.extras_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "extras_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "extras_fingerprint length: expected {}, got {}",
+                    expected.len(),
+                    got.len()
+                ));
+            }
+        }
+    }
+    if let Some(expected) = &row.expected.extras_strings {
+        let e = &snapshot.extras;
+        let got = ExtrasStringsExpected {
+            weather_text: e.weather_text.clone(),
+            next_event_text: e.next_event_text.clone(),
+            weather_status: e.weather_status.clone(),
+            calendar_status: e.calendar_status.clone(),
+            resume_status: e.resume_status.clone(),
+            service_text: e.service_text.clone(),
+            service_action: e.service_action.clone(),
+            service_dismiss: e.service_dismiss.clone(),
+            last_download: e.last_download.clone(),
+            resume_offer: e.resume_offer,
+            notice_lines: e.notice_lines.clone(),
+            request_lines: e.request_lines.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("extras_strings: expected {:?}, got {:?}", expected, got));
         }
     }
 
@@ -1912,5 +2004,56 @@ mod tests {
         let result = evaluate_row(&lying);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("utility_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_lying_extras_fingerprint() {
+        let mut row = synthetic_row();
+        let lines = AppState::default().extras_fingerprint();
+        row.expected.extras_fingerprint = Some(lines.clone());
+        assert!(evaluate_row(&row).passed(), "default extras fingerprint must pass");
+
+        // A falsified request shape or an unverified resume offer must fail
+        // the probe; no row may claim a source that was never recorded.
+        let request_index = lines.iter().position(|l| l.starts_with("weather-request|")).unwrap();
+        let mut lying = row.clone();
+        lying.expected.extras_fingerprint.as_mut().unwrap()[request_index] =
+            lines[request_index].replace("latitude=-6.2088", "latitude=0");
+        let result = evaluate_row(&lying);
+        assert!(result.failures.iter().any(|f| f.contains("extras_fingerprint")));
+
+        let resume_index = lines.iter().position(|l| l.starts_with("extras-resume|")).unwrap();
+        let mut lying = row;
+        lying.expected.extras_fingerprint.as_mut().unwrap()[resume_index] =
+            lines[resume_index].replace("offer=false", "offer=true");
+        let result = evaluate_row(&lying);
+        assert!(result.failures.iter().any(|f| f.contains("extras_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_extras_strings() {
+        let mut row = synthetic_row();
+        let view = AppState::default().extras_snapshot();
+        row.expected.extras_strings = Some(crate::golden::ExtrasStringsExpected {
+            weather_text: view.weather_text.clone(),
+            next_event_text: view.next_event_text.clone(),
+            weather_status: view.weather_status.clone(),
+            calendar_status: view.calendar_status.clone(),
+            resume_status: view.resume_status.clone(),
+            service_text: view.service_text.clone(),
+            service_action: view.service_action.clone(),
+            service_dismiss: view.service_dismiss.clone(),
+            last_download: view.last_download.clone(),
+            resume_offer: view.resume_offer,
+            notice_lines: view.notice_lines.clone(),
+            request_lines: view.request_lines.clone(),
+        });
+        assert!(evaluate_row(&row).passed(), "correct extras strings must pass");
+
+        let mut lying = row;
+        lying.expected.extras_strings.as_mut().unwrap().weather_text = "99°C · Cerah".into();
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("extras_strings")));
     }
 }

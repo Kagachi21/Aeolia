@@ -9,6 +9,7 @@
 use crate::capture::{CaptureContentState, CaptureEnv, CaptureFixture, CaptureIntent, CaptureSnapshot};
 use crate::clock::{self, ClockSnapshot};
 use crate::controls::{ControlsFixture, ControlsIntent, ControlsSnapshot, ControlsState};
+use crate::extras::{ExtrasFixture, ExtrasIntent, ExtrasSnapshot, ExtrasState};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
@@ -144,6 +145,10 @@ pub enum Intent {
     /// media keys, DDC/CI brightness, Clean RAM and stats only report
     /// intents/results; this is the sole mutation path.
     Controls(ControlsIntent),
+    /// External extras transition (issue #22). Weather/iCal refresh ticks,
+    /// Downloads observations and resume offers only report recorded
+    /// request/parse results; this is the sole mutation path.
+    Extras(ExtrasIntent),
 }
 
 impl Intent {
@@ -165,7 +170,8 @@ impl Intent {
                 .or_else(|| MediaIntent::parse(value).map(Self::Media))
                 .or_else(|| UtilityIntent::parse(value).map(Self::Utility))
                 .or_else(|| CaptureIntent::parse(value).map(Self::Capture))
-                .or_else(|| ControlsIntent::parse(value).map(Self::Controls)),
+                .or_else(|| ControlsIntent::parse(value).map(Self::Controls))
+                .or_else(|| ExtrasIntent::parse(value).map(Self::Extras)),
         }
     }
 
@@ -181,6 +187,7 @@ impl Intent {
             Self::Utility(intent) => intent.label(),
             Self::Capture(intent) => intent.label(),
             Self::Controls(intent) => intent.label(),
+            Self::Extras(intent) => intent.label(),
         }
     }
 }
@@ -307,13 +314,18 @@ pub struct FrameSnapshot {
     /// adapters supply fixture results only and never fabricate brightness
     /// support, a hotkey registration, media keystrokes or freed bytes.
     pub controls: Box<ControlsSnapshot>,
+    /// Immutable external extras view (issue #22). Present on every frame;
+    /// adapters supply recorded weather/iCal/download/resume results only and
+    /// never fabricate a live response, a real file, an OS notice or a device
+    /// lock event.
+    pub extras: Box<ExtrasSnapshot>,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={} capture={} controls={}",
+             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={} capture={} controls={} extras={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -331,6 +343,7 @@ impl FrameSnapshot {
             self.utility.summary(),
             self.capture.summary(),
             self.controls.summary(),
+            self.extras.summary(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -411,6 +424,9 @@ pub struct AppState {
     /// Fixture-backed Controls panel state (issue #21). AppState is its only
     /// mutator; OS adapters supply results/intents, never canonical state.
     pub controls: Box<ControlsState>,
+    /// Fixture-backed external extras state (issue #22). AppState is its only
+    /// mutator; response/filenames/durations are recorded adapter results.
+    pub extras: ExtrasState,
 }
 
 impl Default for AppState {
@@ -436,6 +452,7 @@ impl Default for AppState {
             utility: UtilityContentState::default(),
             capture: CaptureContentState::default(),
             controls: Box::new(ControlsState::default()),
+            extras: ExtrasState::default(),
         }
     }
 }
@@ -531,6 +548,7 @@ impl AppState {
                 self.capture.apply(intent, &env);
             }
             Intent::Controls(intent) => self.controls.apply(intent),
+            Intent::Extras(intent) => self.extras.apply(intent),
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -614,6 +632,24 @@ impl AppState {
     /// Exact Controls fingerprint the Golden Matrix asserts.
     pub fn controls_fingerprint(&self) -> Vec<String> {
         self.snapshot().controls.lines
+    }
+
+    /// Inject deterministic external-extras adapter results (issue #22).
+    /// Adapters only supply recorded request/parse results; AppState remains
+    /// the sole mutator (ADR-0005). No live network, file or device event.
+    pub fn load_extras_fixture(&mut self, fixture: &ExtrasFixture) {
+        self.extras.load_fixture(fixture);
+    }
+
+    /// Exact external-extras fingerprint the Golden Matrix asserts.
+    pub fn extras_fingerprint(&self) -> Vec<String> {
+        self.extras_snapshot().lines
+    }
+
+    /// Full immutable extras view, derived from recorded adapter results plus
+    /// canonical settings and the deterministic fixture clock.
+    pub fn extras_snapshot(&self) -> ExtrasSnapshot {
+        self.extras.snapshot(&self.core, &self.clock)
     }
 
     /// Exact media fingerprint the Golden Matrix asserts.
@@ -723,6 +759,9 @@ impl AppState {
         let mut media_state = self.media.clone();
         media_state.set_snapshot_clock(self.clock);
         let media = media_state.snapshot(&self.core);
+        // External extras (issue #22) are derived from recorded results plus
+        // canonical settings; they feed the Today weather/agenda lines.
+        let extras = self.extras_snapshot();
         // Pill media marquee consumes the SAME detected media state as the
         // Music panel. Older Pill rows supply no media fixture, so their
         // existing `pill.media` values remain the untouched oracle.
@@ -738,7 +777,12 @@ impl AppState {
                 persisted_last_tab: self.persisted_last_tab,
                 open_source: self.last_open_source,
                 visible_tabs: panels::DEFAULT_VISIBLE_TABS.to_vec(),
-                today: panels::build_today(&self.clock, self.city, self.task_count),
+                today: {
+                    let mut today = panels::build_today(&self.clock, self.city, self.task_count);
+                    today.weather = extras.weather_text.clone();
+                    today.next_event = extras.next_event_text.clone();
+                    today
+                },
                 music: media.music.clone(),
                 sholat: media.sholat.clone(),
                 active_status: active.native_status(),
@@ -766,6 +810,7 @@ impl AppState {
             utility: self.utility.snapshot(),
             capture: self.capture.snapshot(),
             controls: Box::new(self.controls.snapshot()),
+            extras: Box::new(extras),
         }
     }
 }
