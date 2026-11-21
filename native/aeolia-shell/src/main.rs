@@ -19,6 +19,7 @@ mod expanded_ui;
 mod geometry;
 mod golden;
 mod host;
+mod notifications;
 mod panels;
 mod pill_content;
 mod settings;
@@ -196,6 +197,74 @@ fn check_pill_step(
     println!("[pill {}] {}", label, snapshot.state_line());
     for mismatch in expected.mismatches(pill) {
         eprintln!("[pill {label}] {mismatch}");
+        *failures += 1;
+    }
+}
+
+/// Parse an inline notification fixture for the self-test. Missing fields fall
+/// back to honest defaults (no notices, fixture adapters, no live DB).
+fn notification_fixture(json: &str) -> crate::notifications::NotificationFixture {
+    serde_json::from_str(json).expect("inline notification fixture must parse")
+}
+
+/// Fresh canonical state with an injected notification fixture and deterministic
+/// notice intents applied. No OS, wall-clock, clipboard or network is touched.
+fn notification_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_notification_fixture(&notification_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test notice intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable notification state for one deterministic step.
+fn check_notification_step(label: &str, snapshot: &app_state::FrameSnapshot) {
+    let n = &snapshot.notifications;
+    println!(
+        "[notice {}] banner={}/{} title='{}' body='{}' remaining={} context={} mini_awake={} widened={}px",
+        label,
+        if n.banner_active { "on" } else { "off" },
+        n.banner_tone,
+        n.banner_title,
+        n.banner_body,
+        n.banner_remaining_ms,
+        n.banner_context,
+        n.banner_mini_awake,
+        n.widened_pill_width
+    );
+    println!("[notice {}] banner_shown={:?}", label, n.banner_shown);
+    println!(
+        "[notice {}] hint={}/'{}' remaining={} dismissals={}",
+        label, n.hint_visible, n.hint_text, n.hint_remaining_ms, n.hint_dismissals
+    );
+    println!(
+        "[notice {}] service={}/{} '{}'",
+        label, n.service_visible, n.service_tone, n.service_text
+    );
+    println!(
+        "[notice {}] notices={} titles={:?} toast_emitted={} polls={}",
+        label, n.notice_count_text, n.notice_titles, n.toast_emitted, n.toast_polls
+    );
+    println!(
+        "[notice {}] launch via={} target='{}' focused={} code={} reply='{}' held={}",
+        label, n.launch_via, n.launch_target, n.launch_focused, n.launch_code, n.reply_hint,
+        n.held_during_meeting
+    );
+    for line in &n.lines {
+        println!("[notice {}] {}", label, line);
+    }
+}
+
+fn expect_notice(ok: bool, message: &str, failures: &mut i32) {
+    if !ok {
+        eprintln!("[notice] FAIL {message}");
         *failures += 1;
     }
 }
@@ -835,15 +904,166 @@ fn self_test(frames: u32) -> i32 {
         }
     }
 
+    // ---- Issue #17: notifications end to end, deterministic and DB-free ----
+    println!("------------------------------------------------------------");
+    println!("[self-test] Notifications: arrival -> FIFO banner -> open/reply -> hint -> dismissal -> cleanup");
+    const NOTICE_FIXTURE: &str = r#"{
+      "high_water": "0",
+      "toasts": [
+        {"id":"1","aumid":"5319275A.WhatsAppDesktop!App","at":"134000000000000000","payload":"<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"},
+        {"id":"2","aumid":"Discord","at":"134000000000000001","payload":"<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"}
+      ],
+      "service": {"meeting":true,"meeting_app":"Zoom","online":true,"resume_offer":false}
+    }"#;
+    macro_rules! expect {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut failures)
+        };
+    }
+
+    // 1: notifier arrival. Both rows parse, the newest notice heads the panel
+    // while the oldest heads the FIFO banner. The meeting must NOT hold them.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
+    check_notification_step("01 arrival", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.notice_count_text == "2 notices", "expected 2 arrived notices");
+    expect!(n.notice_titles == vec!["Pesan Discord", "Pesan WhatsApp"], "newest-first panel order");
+    expect!(n.banner_active && n.banner_title == "Pesan WhatsApp", "oldest notice heads FIFO banner");
+    expect!(n.banner_shown == vec!["Pesan WhatsApp"], "banner FIFO order");
+    expect!(n.toast_emitted == 2 && n.toast_polls == 1, "toast parse count");
+    expect!(n.widened_pill_width == 400, "BANNER_EXTRA widens 150px pill to 400px");
+    expect!(!n.held_during_meeting, "notices must never be held during a meeting");
+    expect!(n.service_text == "Meeting mode · Zoom. Notifikasi tetap masuk.", "service bar exact string");
+
+    // 2: 4200 ms elapses, 350 ms gap, then the second banner appears.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "Tick(4200)", "Tick(350)"],
+    );
+    check_notification_step("02 banner FIFO timing", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.banner_active && n.banner_title == "Pesan Discord", "second banner after 4200+350 ms");
+    expect!(n.banner_shown == vec!["Pesan WhatsApp", "Pesan Discord"], "FIFO shown order");
+    expect!(n.banner_remaining_ms == 4200, "each banner restarts its 4200 ms timer");
+
+    // 3: open focuses via an intent adapter, but focus is never claimed as real.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("03 open honesty", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.launch_code == "none", "open accepted by fixture");
+    expect!(!n.launch_focused, "simulated focus must stay false");
+    expect!(n.launch_target == "shell:AppsFolder\\Discord", "AUMID focus target recorded");
+
+    // 4: reply is unsupported inline: it opens the app, writes no clipboard and
+    // never auto-pastes a protocol URL.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeReply"]);
+    check_notification_step("04 reply unsupported", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.reply_hint == "Perintah dibuka diterima Windows · cek jendela aplikasi", "unfocused reply hint");
+    expect!(n.lines.iter().any(|l| l.contains("clipboard_writes=0") && l.contains("auto_pastes=0")), "no clipboard/auto-paste");
+
+    // 5-6: the 4200 ms open-state hint strip and explicit dismissal.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow"]);
+    check_notification_step("05 hint strip", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.hint_visible && n.hint_remaining_ms == 4200, "hint lasts 4200 ms");
+    expect!(n.hint_text == "Discord · Halo dari Budi", "hint exact 'app · body' string");
+
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow", "HintDismiss"]);
+    check_notification_step("06 hint dismissal", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(!n.hint_visible && n.hint_dismissals == 1, "hint dismissal clears the strip");
+
+    // 7: a banner arriving in mini wakes the notch to pill and returns to mini
+    // when the banner ends (island.ts:129-152).
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["BannerContext(mini)", "PollToasts"],
+    );
+    check_notification_step("07 mini queue", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(!n.banner_active && n.banner_context == "mini", "mini never shows a banner overlay");
+    expect!(n.banner_shown.is_empty(), "queued banner not shifted in mini");
+
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["BannerContext(mini)", "PollToasts", "Tick(400)", "Tick(4200)"],
+    );
+    check_notification_step("08 mini wake and return", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.banner_context == "mini" && !n.banner_mini_awake, "notch returns to mini after banner");
+
+    // 9: opening the card clears the pill banner overlay and timers.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "BannerContext(open)"],
+    );
+    check_notification_step("09 overlay cleanup", &s.snapshot());
+    expect!(!s.snapshot().notifications.banner_active, "open card clears banner overlay");
+
+    // 10: clear all notices and verify the exact empty string.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "NoticesClear"],
+    );
+    check_notification_step("10 clear notices", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.notice_count_text == "0 notices", "clear all empties the panel");
+    expect!(n.lines.iter().any(|l| l.contains("Belum ada notifikasi dari aplikasi.")), "empty notice string");
+
+    // 11-12: honest permission-denied, missing-source and recorded DB contract.
+    const DENIED_FIXTURE: &str = r#"{
+      "high_water":"0","notice_open_links":false,
+      "toasts":[{"id":"1","aumid":"WhatsApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
+    }"#;
+    let s = notification_self_test_state(DENIED_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("11 denied open", &s.snapshot());
+    expect!(s.snapshot().notifications.launch_code == "disabled", "disabled notice links are honest");
+
+    const UNKNOWN_FIXTURE: &str = r#"{
+      "high_water":"0",
+      "toasts":[{"id":"1","aumid":"UnknownApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
+    }"#;
+    let s = notification_self_test_state(UNKNOWN_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("12 missing source", &s.snapshot());
+    expect!(s.snapshot().notifications.launch_code == "unknown-app", "unknown source is honest");
+    for line in &s.snapshot().notifications.lines {
+        if line.starts_with("toast|") {
+            expect!(line.contains("live_db=false"), "no live wpndatabase.db in self-test");
+            expect!(line.contains("read_only=true"), "recorded request is read-only");
+        }
+    }
+
+    // 13: the meeting rising edge queues its own banner. It never suppresses
+    // notice arrival — the two banner sources share one FIFO queue.
+    let mut s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
+    s.notifications.meeting_rising_edge("Zoom");
+    check_notification_step("13 meeting banner", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(
+        n.lines.iter().any(|l| l.starts_with("banner|") && l.contains("queued=") && l.contains("Meeting mode")),
+        "meeting banner queued behind the notice banner"
+    );
+    expect!(
+        n.notice_count_text == "2 notices",
+        "meeting must not hold or drop arriving notices"
+    );
+    expect!(
+        crate::notifications::MEETING_CALLOUT_MS == 2400,
+        "meeting call animation is 2.4 s"
+    );
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 deterministic Pill content steps + 6 transition steps + 12 Settings page walks + 12 notification steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
-        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (27 existing + 27 Pill content rows = 54).");
+        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (27 + 27 existing + 8 notification rows = 62).");
         println!("[PASS] Each Settings page: exact default strings, real intent change, persist/reload, post-change fingerprint.");
         println!("[PASS] Pill content: battery, modes, bar order, greeting, media marquee, mic/cam, meeting + chat grace.");
+        println!("[PASS] Notifications: FIFO 4.2 s banner, BANNER_EXTRA widening, mini wake/return, service bar, toast parse, hint/dismissal, notice panel; notices never held in a meeting.");
         println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
+        println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }

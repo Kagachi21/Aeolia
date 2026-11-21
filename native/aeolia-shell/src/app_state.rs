@@ -10,6 +10,7 @@ use crate::clock::{self, ClockSnapshot};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
+use crate::notifications::{NotificationFixture, NotificationState, NoticeIntent};
 use crate::panels::{self, PanelId, TodayContent};
 use crate::pill_content::{PillContentState, PillFixture, PillSnapshot};
 use crate::settings::{self, CoreSettings, SettingIntent, SettingsPage, SettingsSnapshot};
@@ -125,6 +126,8 @@ pub enum Intent {
     /// Settings is a pure view: it emits these intents and never writes
     /// canonical state. `AppState::apply` is the only mutator (ADR-0005).
     Setting(SettingIntent),
+    /// Notification banner/queue/open/reply/hint transition (issue #17).
+    Notice(NoticeIntent),
 }
 
 impl Intent {
@@ -141,7 +144,8 @@ impl Intent {
                 .and_then(|rest| rest.strip_suffix(')'))
                 .map(|token| Self::SelectTab(PanelId::parse(token)))
                 .or_else(|| PillIntent::parse(value).map(Self::Pill))
-                .or_else(|| SettingIntent::parse(value).map(Self::Setting)),
+                .or_else(|| SettingIntent::parse(value).map(Self::Setting))
+                .or_else(|| NoticeIntent::parse(value).map(Self::Notice)),
         }
     }
 
@@ -152,6 +156,7 @@ impl Intent {
             Self::SelectTab(id) => format!("SelectTab({})", id.token()),
             Self::Pill(intent) => intent.token().to_string(),
             Self::Setting(intent) => intent.label(),
+            Self::Notice(intent) => intent.label(),
         }
     }
 }
@@ -186,6 +191,57 @@ pub enum ClockSource {
     Fixed(Vec<ClockSnapshot>),
 }
 
+/// Immutable notification view handed to the render host and probes
+/// (issue #17). `lines` is the exact, ordered fingerprint the Golden Matrix
+/// compares; the typed fields are convenience views for the self-test.
+#[derive(Clone, Debug)]
+pub struct NotificationSnapshot {
+    pub lines: Vec<String>,
+    pub banner_active: bool,
+    pub banner_title: String,
+    pub banner_body: String,
+    pub banner_tone: String,
+    pub banner_remaining_ms: u64,
+    pub banner_shown: Vec<String>,
+    pub banner_context: String,
+    pub banner_mini_awake: bool,
+    pub hint_visible: bool,
+    pub hint_text: String,
+    pub hint_remaining_ms: u64,
+    pub hint_dismissals: usize,
+    pub service_visible: bool,
+    pub service_tone: String,
+    pub service_text: String,
+    pub notice_count_text: String,
+    pub notice_titles: Vec<String>,
+    pub launch_target: String,
+    pub launch_via: String,
+    pub launch_focused: bool,
+    pub launch_code: String,
+    pub reply_hint: String,
+    pub toast_emitted: usize,
+    pub toast_polls: usize,
+    pub held_during_meeting: bool,
+    /// Pill width while the banner is active (`BANNER_EXTRA` widened).
+    pub widened_pill_width: u32,
+}
+
+impl NotificationSnapshot {
+    /// Compact one-line state for `FrameSnapshot::state_line()`.
+    pub fn summary(&self) -> String {
+        format!(
+            "banner={}/{} hint={} service={} notices={} focused={} held={}",
+            if self.banner_active { "on" } else { "off" },
+            if self.banner_title.is_empty() { "-" } else { &self.banner_title },
+            if self.hint_visible { "on" } else { "off" },
+            if self.service_visible { "on" } else { "off" },
+            self.notice_count_text.trim_end_matches(" notices"),
+            self.launch_focused,
+            self.held_during_meeting
+        )
+    }
+}
+
 /// Immutable per-frame view handed to the render host and probes.
 #[derive(Clone, Debug)]
 pub struct FrameSnapshot {
@@ -206,13 +262,16 @@ pub struct FrameSnapshot {
     /// Immutable Pill content view (issue #16). Present on every frame; the
     /// renderer never owns or mutates it.
     pub pill: PillSnapshot,
+    /// Immutable notification view (issue #17). Present on every frame; the
+    /// renderer never owns or mutates it.
+    pub notifications: NotificationSnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={}",
+             settings={} page={} clock={} date={} pill={} notice={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -223,6 +282,7 @@ impl FrameSnapshot {
             self.clock_text,
             self.date_text,
             self.pill.content_line(),
+            self.notifications.summary(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -283,6 +343,10 @@ pub struct AppState {
     /// Fixture-backed Pill content: battery, companion, media, mic/cam,
     /// meeting and token order. AppState is its only mutator (ADR-0005).
     pub pill: PillContentState,
+    /// Fixture-backed notification content: banner queue, toast adapter,
+    /// focus intents, hint strip and service bar (issue #17). AppState is its
+    /// only mutator, so no renderer can fabricate an OS permission or focus.
+    pub notifications: NotificationState,
     /// Working-tree default `prayerCity` (`src/main/settings.ts`), used by the
     /// Today city caption. No live weather data is read.
     pub city: &'static str,
@@ -305,6 +369,7 @@ impl Default for AppState {
             last_open_source: OpenSource::Click,
             task_count: 0,
             pill: PillContentState::fixture(),
+            notifications: NotificationState::default(),
             city: "Jakarta",
         }
     }
@@ -388,6 +453,7 @@ impl AppState {
                 PillIntent::CamToggle => {}
                 PillIntent::MeetingTick => self.pill.meeting_tick(&self.core),
             },
+            Intent::Notice(intent) => self.notifications.apply(intent),
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -428,9 +494,83 @@ impl AppState {
         self.pill.apply_fixture(fixture, &self.core);
     }
 
+    /// Inject deterministic notification inputs (Golden Matrix / self-test).
+    /// Adapters supply fixture events/results only; canonical state stays here.
+    pub fn load_notification_fixture(&mut self, fixture: &NotificationFixture) {
+        self.notifications.load_fixture(fixture);
+    }
+
     /// Replace canonical settings from persistence. Used at startup/load only.
     pub fn replace_core(&mut self, core: CoreSettings) {
         self.core = core.clamped();
+    }
+
+    /// Full immutable notification fingerprint, including the `BANNER_EXTRA`
+    /// geometry line. This is the exact value the Golden Matrix asserts.
+    pub fn notification_fingerprint(&self) -> Vec<String> {
+        self.notification_snapshot().lines
+    }
+
+    fn notification_snapshot(&self) -> NotificationSnapshot {
+        let n = &self.notifications;
+        let banner = &n.banner;
+        let active = banner.active.as_ref();
+        let hint = &n.hint;
+        let service = &n.service;
+        let geometry = self.geometry();
+        let base = crate::geometry::pill_bounds(&geometry, self.monitor);
+        let wide = crate::geometry::pill_bounds_with_banner(
+            &geometry,
+            self.monitor,
+            banner.active.is_some(),
+        );
+        let mut lines = n.fingerprint();
+        lines.push(format!(
+            "geometry|pill={}x{}|banner_width={}x{}|extra={}",
+            base.width,
+            base.height,
+            wide.width,
+            wide.height,
+            crate::geometry::BANNER_EXTRA
+        ));
+        let (launch_target, launch_via, launch_focused, launch_code) = match n.last_open.as_ref() {
+            Some(r) => (
+                r.target.clone(),
+                r.via.label().to_string(),
+                r.focused,
+                r.code.to_string(),
+            ),
+            None => (String::new(), "none".to_string(), false, "none".to_string()),
+        };
+        NotificationSnapshot {
+            lines,
+            banner_active: active.is_some(),
+            banner_title: active.map(|i| i.title.clone()).unwrap_or_default(),
+            banner_body: active.map(|i| i.body.clone()).unwrap_or_default(),
+            banner_tone: active.map(|i| i.tone.to_string()).unwrap_or_default(),
+            banner_remaining_ms: banner.remaining_ms,
+            banner_shown: banner.shown.clone(),
+            banner_context: banner.context.to_string(),
+            banner_mini_awake: banner.mini_awake,
+            hint_visible: hint.visible,
+            hint_text: hint.text.clone(),
+            hint_remaining_ms: hint.remaining_ms,
+            hint_dismissals: hint.dismissals,
+            service_visible: service.visible,
+            service_tone: service.tone.to_string(),
+            service_text: service.text.clone(),
+            notice_count_text: n.count_text(),
+            notice_titles: n.notices.iter().map(|notice| notice.title.clone()).collect(),
+            launch_target,
+            launch_via,
+            launch_focused,
+            launch_code,
+            reply_hint: n.last_reply.as_ref().map(|r| r.hint.clone()).unwrap_or_default(),
+            toast_emitted: n.adapter.emitted,
+            toast_polls: n.adapter.poll_count,
+            held_during_meeting: n.held_during_meeting,
+            widened_pill_width: wide.width,
+        }
     }
 
     /// Build the immutable Settings view for the renderer / probes.
@@ -485,6 +625,7 @@ impl AppState {
             expanded,
             settings: self.settings_snapshot(),
             pill: self.pill.snapshot(&self.core, self.mode == IslandMode::Pill),
+            notifications: self.notification_snapshot(),
         }
     }
 }

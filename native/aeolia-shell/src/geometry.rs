@@ -30,6 +30,10 @@ pub const CARD_WIDTH_MAX: i64 = 520;
 /// (`src/renderer/renderer.ts:1007`).
 pub const TAB_STRIP_LOGICAL_HEIGHT: i64 = 28;
 pub const CARD_PADDING: i64 = 10;
+/// Extra pill width reserved while a notice/meeting banner overlays it
+/// (`src/main/bounds.ts:35`, `src/main/island.ts:129-152`). The banner is a
+/// content concern; this geometry input is the only place it changes bounds.
+pub const BANNER_EXTRA: i64 = 250;
 /// `setOpenHeight()` clamp (`src/main/island.ts:103-109`).
 pub const CARD_MIN_HEIGHT: i64 = 72;
 pub const CARD_MAX_HEIGHT: i64 = 420;
@@ -195,6 +199,26 @@ pub fn pill_bounds(settings: &GeometrySettings, monitor: MonitorRect) -> Logical
     anchor_bounds(&settings, monitor, width, height)
 }
 
+/// Pill bounds while a banner is active: the working tree widens the pill by
+/// `BANNER_EXTRA` for the whole banner duration (`main.ts:69-72,601-604`,
+/// `island.ts:139-150`). Pure geometry only; no OS state is read. ADR-0007
+/// (150x36, non-click-through, egui skipped) is unchanged when no banner is up.
+pub fn pill_bounds_with_banner(
+    settings: &GeometrySettings,
+    monitor: MonitorRect,
+    banner_active: bool,
+) -> LogicalRect {
+    let base = pill_bounds(settings, monitor);
+    if !banner_active {
+        return base;
+    }
+    let settings = settings.clamped();
+    let scale_pct = effective_scale_pct(&settings, monitor.width);
+    let extra = scaled(BANNER_EXTRA, scale_pct) as i32;
+    let width = base.width as i32 + extra;
+    anchor_bounds(&settings, monitor, width as u32, base.height)
+}
+
 /// Expanded Mode rectangle. The height is measured from the active panel's
 /// content, plus the tab strip and padding, then clamped to 72..=420 exactly
 /// like `setOpenHeight()` (`src/main/island.ts:103-109`). Width comes from
@@ -345,6 +369,17 @@ mod tests {
     #[test]
     fn clamp_physical_preserves_signed_monitor_origins() {
         assert_eq!(clamp_physical(10_000, -10, (150, 36), (-1920, 0, 1920, 1080)), (-150, 0));
+    }
+
+    #[test]
+    fn banner_widens_the_pill_by_banner_extra_and_restores_it() {
+        let base = pill_bounds(&GeometrySettings::default(), PRIMARY);
+        assert_eq!((base.width, base.height), (150, 36));
+        let wide = pill_bounds_with_banner(&GeometrySettings::default(), PRIMARY, true);
+        assert_eq!((wide.width, wide.height), (400, 36)); // 150 + BANNER_EXTRA 250
+        assert_eq!(wide.x, (1920 - 400) / 2); // re-anchored, not pushed off screen
+        assert_eq!(wide.y, base.y);
+        assert_eq!(pill_bounds_with_banner(&GeometrySettings::default(), PRIMARY, false), base);
     }
 
     #[test]

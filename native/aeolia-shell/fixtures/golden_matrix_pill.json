@@ -4076,6 +4076,310 @@
         }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-BANNER-FIFO-001",
+      "panel": "Notifications/Banner",
+      "source_pointer": "src/renderer/renderer.ts:506-561 (FIFO queue, 4200 ms, 350 ms gap); src/main/island.ts:129-152; src/main/bounds.ts:35 (BANNER_EXTRA=250)",
+      "trigger": "fixed 2026-11-21 09:41; two fixture toasts arrive in one poll; first banner shows 4200 ms, 350 ms gap, then the second shows. Pill widens from 150x36 to 400x36 while a banner is active.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts", "Tick(4200)", "Tick(350)"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan Discord|body=Halo dari Budi|tone=notice|remaining=4200|shown=Pesan WhatsApp>Pesan Discord|queued=|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-BANNER-MINI-002",
+      "panel": "Notifications/Banner/mini",
+      "source_pointer": "src/renderer/renderer.ts:519-539 (state check before shift); src/main/island.ts:129-152 (mini -> pill while banner active)",
+      "trigger": "fixed clock; banner context mini; two toasts arrive and wait (400 ms retry) instead of being shifted; the first wakes the notch to pill, then the banner ends and the notch returns to mini with no banner active.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["BannerContext(mini)", "PollToasts", "Tick(400)", "Tick(4200)"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=false|title=-|body=|tone=-|remaining=0|shown=Pesan WhatsApp|queued=Pesan Discord|context=mini|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=150x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-SERVICEBAR-003",
+      "panel": "Notifications/ServiceBar",
+      "source_pointer": "src/renderer/renderer.ts:608-637 (renderExtras); src/renderer/index.html:198-203 (Lanjutkan musik / Abaikan)",
+      "trigger": "fixed clock; meeting fixture with app Zoom and mic button true; service bar shows 'Meeting mode · Zoom. Notifikasi tetap masuk.' while notices keep arriving. Offline and resume-offer branches are covered by src/notifications.rs unit tests.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-TOAST-PARSE-004",
+      "panel": "Notifications/ToastCapture",
+      "source_pointer": "src/main/notifications.ts:43-75 (decodePayload), 96-118 (parseToast), 120-159 (friendlyApp/filetimeToMs), 166-248 (poll contract)",
+      "trigger": "fixed clock; injectable adapter replays two fixture rows from high-water mark 0; recorded read-only request, 64-bit ids as text and FILETIME->epoch ms parse are asserted. No wpndatabase.db is opened.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-OPEN-005",
+      "panel": "Notifications/Open",
+      "source_pointer": "src/main/noticeLaunch.ts:95-117 (targetUrl), 127-194 (launchNotice/open); src/renderer/renderer.ts:1128-1137",
+      "trigger": "fixed clock; fixture toast parsed; notice open records an AUMID focus intent shell:AppsFolder\\Discord but reports focused=false because the native build cannot verify a real foreground transition; no auto-paste.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts", "NoticeOpen"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=true|via=aumid|target=shell:AppsFolder\\Discord|launched=true|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=1",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-REPLY-006",
+      "panel": "Notifications/Reply",
+      "source_pointer": "src/main/noticeLaunch.ts:40-44 (REPLY_HINT/REPLY_UNFOCUSED), 196-215 (reply); src/renderer/renderer.ts:1139-1148,1152-1155",
+      "trigger": "fixed clock; reply on the newest notice opens the source app and returns the honest unfocused hint. No inline reply, clipboard write or protocol auto-paste is performed.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts", "NoticeReply"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=1",
+          "reply|hint=Perintah dibuka diterima Windows · cek jendela aplikasi|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=1",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-HINT-007",
+      "panel": "Notifications/HintStrip",
+      "source_pointer": "src/renderer/renderer.ts:563-606 (4200 ms hint strip and dismissal); src/renderer/index.html:126 (#openHint)",
+      "trigger": "fixed clock; show the open-state hint strip for the newest notice then dismiss it; exact 'app · body' text, 4200 ms budget and one recorded dismissal are asserted.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts", "HintShow", "HintDismiss"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=1",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "NOTICE-PANEL-008",
+      "panel": "Notifications/Panel",
+      "source_pointer": "src/renderer/renderer.ts:1089-1155 (renderNotices); src/renderer/index.html:204-208; src/main/main.ts:582-587 (never held); src/main/store.ts:162-168",
+      "trigger": "fixed clock; two fixture-backed notices during a meeting; panel shows '2 notices', newest-first rows, exact open/reply aria labels, the runtime hint and the static HTML hint. Notices are never held during the meeting.",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["PollToasts"] },
+        "notifications": {
+          "high_water": "0",
+          "toasts": [
+            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
+            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+          ],
+          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "notification_fingerprint": [
+          "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
+          "hint|visible=false|text=|remaining=0|dismissals=0",
+          "service|visible=true|tone=meeting|text=Meeting mode · Zoom. Notifikasi tetap masuk.|resume=Lanjutkan musik|dismiss=Abaikan|resume_hidden=true|dismiss_hidden=true",
+          "notices|count=2 notices|titles=Pesan Discord>Pesan WhatsApp|empty=|hint=Klik notifikasi untuk membuka aplikasinya. Balas membuka aplikasi sumber · ketik dan kirim pesan di sana. Windows tidak mengizinkan membalas langsung dari notifikasi.|static_hint=Hanya notifikasi dari aplikasi. Teks hasil salin tersimpan di tab Clipboard.|clear=Clear all|open_title=Buka aplikasi sumber notifikasi|open_aria=Buka|reply_label=Balas|reply_aria= untuk membalas",
+          "toast|request=SELECT CAST(n.Id AS TEXT) AS id, h.PrimaryId AS aumid, CAST(n.ArrivalTime AS TEXT) AS at, n.Payload AS payload FROM Notification n JOIN NotificationHandler h ON h.RecordId = n.HandlerId ORDER BY n.Id DESC LIMIT ?|limit=25|read_only=true|live_db=false|parse=Discord|Pesan Discord|Halo dari Budi|Discord|1755526400000|2|emitted=2|polls=1",
+          "launch|ok=-|via=none|target=|launched=false|focused=false|code=none|error=|open_feedback=Membuka|simulated=true|clipboard_writes=0|auto_pastes=0|intents=0",
+          "reply|hint=|inline_reply=false|clipboard_writes=0|auto_pastes=0|reply_calls=0",
+          "meeting|active=true|held=false|arrivals=2",
+          "geometry|pill=150x36|banner_width=400x36|extra=250"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     }
   ]
 }
