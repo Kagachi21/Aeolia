@@ -255,13 +255,13 @@
           "x": 780,
           "y": 4,
           "width": 360,
-          "height": 92
+          "height": 146
         },
         "physical_rect": {
           "x": 780,
           "y": 4,
           "width": 360,
-          "height": 92
+          "height": 146
         },
         "active_tab": "web",
         "persisted_last_tab": "web",
@@ -269,7 +269,7 @@
         "egui_sequence": [
           "MOUNTED"
         ],
-        "panel_status": "STUB",
+        "panel_status": "IMPLEMENTED",
         "tab_strip_labels": [
           "Web",
           "Notifikasi",
@@ -284,7 +284,7 @@
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
       "evidence": {
-        "note": "Tab-strip labels are the icon-only buttons' aria-label (index.html:127-186); the grid uses capitalized tokens (renderer.ts:1269). Visible order comes from settings.ts:127-130 plus pinned controls at index.html:179-185. Documented choice: aria-label is the strip oracle; grid_label is asserted separately in EXP-PANELS-005."
+        "note": "Web is now a real fixture-backed panel (issue #19); geometry follows its measured content."
       }
     },
     {
@@ -394,13 +394,13 @@
           "x": 780,
           "y": 4,
           "width": 360,
-          "height": 92
+          "height": 146
         },
         "physical_rect": {
           "x": 780,
           "y": 4,
           "width": 360,
-          "height": 92
+          "height": 146
         },
         "open_source": "hover-timer",
         "egui_sequence": [
@@ -689,7 +689,7 @@
       "id": "EXP-STUB-008",
       "panel": "Expanded/honest-stubs",
       "source_pointer": "docs/adr/0002-native-content-parity.md; docs/adr/0004-native-content-parity-evidence.md; issue #13 AC 6",
-      "trigger": "fixed clock; unimplemented Web panel selected from the All-panels grid; stub copy must not pretend the panel works",
+      "trigger": "fixed clock; unimplemented Deck panel selected from the All-panels grid; stub copy must not pretend the panel works",
       "fixture": {
         "clock": {
           "year": 2026,
@@ -717,7 +717,7 @@
           "intents": [
             "Open",
             "SelectTab(panels)",
-            "SelectTab(web)"
+            "SelectTab(deck)"
           ]
         }
       },
@@ -739,10 +739,10 @@
           "width": 360,
           "height": 92
         },
-        "active_tab": "web",
-        "persisted_last_tab": "web",
+        "active_tab": "deck",
+        "persisted_last_tab": "deck",
         "panel_status": "STUB",
-        "stub_text": "Web - not implemented in the native build yet."
+        "stub_text": "Deck - not implemented in the native build yet."
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json"
     },
@@ -5721,6 +5721,1284 @@
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
       "evidence": {
         "note": "Astronomical approximation only; the hint says it is not an official Kemenag schedule."
+      }
+    },
+    {
+      "id": "PANEL-WEB-001",
+      "panel": "Expanded/Web",
+      "source_pointer": "src/renderer/index.html:189-196; src/renderer/renderer.ts:1055-1079; src/main/store.ts:36-40; src/main/main.ts:762-764",
+      "trigger": "open the Web tab with default fixture sites -> exact working-tree site/add-site strings",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(web)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "web",
+        "persisted_last_tab": "web",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "web_strings": {
+          "sites": [
+            [
+              "YT Music",
+              "music.youtube.com"
+            ],
+            [
+              "YouTube",
+              "www.youtube.com"
+            ],
+            [
+              "Spotify",
+              "open.spotify.com"
+            ]
+          ],
+          "add_site": "+ Add a site",
+          "name_label": "Nama",
+          "name_placeholder": "YT Music",
+          "url_label": "URL",
+          "url_placeholder": "https://contoh.com",
+          "save_label": "Simpan",
+          "native_note": "native: ShellExecute-style open intent only; no embedded browser, no network request"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Web is a real fixture-backed panel; open is an intent only, no embedded browser."
+      }
+    },
+    {
+      "id": "PANEL-WEB-002",
+      "panel": "Expanded/Web",
+      "source_pointer": "src/renderer/renderer.ts:1055-1079,1355-1363; src/main/main.ts:762-764",
+      "trigger": "open Web, open an https site, add a fixture site -> http/https gating and new site row",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(web)",
+            "WebOpen(https://www.youtube.com)",
+            "WebAddSite(Cat|https://cat.test)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "web",
+        "persisted_last_tab": "web",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "web_strings": {
+          "sites": [
+            [
+              "YT Music",
+              "music.youtube.com"
+            ],
+            [
+              "YouTube",
+              "www.youtube.com"
+            ],
+            [
+              "Spotify",
+              "open.spotify.com"
+            ],
+            [
+              "Cat",
+              "cat.test"
+            ]
+          ],
+          "add_site": "+ Add a site",
+          "name_label": "Nama",
+          "name_placeholder": "YT Music",
+          "url_label": "URL",
+          "url_placeholder": "https://contoh.com",
+          "save_label": "Simpan",
+          "native_note": "native: ShellExecute-style open intent only; no embedded browser, no network request"
+        },
+        "utility_fingerprint": [
+          "web|sites=4|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day=",
+          "web-open-outcome|intent-only",
+          "web-open|url=https://www.youtube.com|scheme=https|allowed=true|via=ShellExecute-style-intent|embedded_browser=false",
+          "web-add|name=Cat|url=https://cat.test|allowed=true"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "ShellExecute-style intent only; the fixture records no network request."
+      }
+    },
+    {
+      "id": "PANEL-SHELF-001",
+      "panel": "Expanded/Shelf",
+      "source_pointer": "src/renderer/index.html:210-213; src/renderer/renderer.ts:1158-1180; src/main/store.ts:63",
+      "trigger": "open the Shelf tab with an empty fixture -> exact empty copy and drop zone",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(shelf)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 128
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 128
+        },
+        "active_tab": "shelf",
+        "persisted_last_tab": "shelf",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "shelf_strings": {
+          "drop_label": "Drop files here",
+          "empty_text": "Shelf kosong. Seret file ke area di atas.",
+          "rows": [],
+          "native_note": "native: fixture-backed shelf only; no desktop file is read or written"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Shelf rows come from fixtures only; no desktop file is read or written."
+      }
+    },
+    {
+      "id": "PANEL-SHELF-002",
+      "panel": "Expanded/Shelf",
+      "source_pointer": "src/renderer/renderer.ts:1158-1180,1368-1385; src/main/store.ts:63",
+      "trigger": "add one fixture shelf file -> name, exact 1.5 KB size copy and relative time",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(shelf)",
+            "ShelfAdd(catatan.txt|1536|3)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 128
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 128
+        },
+        "active_tab": "shelf",
+        "persisted_last_tab": "shelf",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "shelf_strings": {
+          "drop_label": "Drop files here",
+          "empty_text": "Shelf kosong. Seret file ke area di atas.",
+          "rows": [
+            [
+              "catatan.txt",
+              "1.5 KB",
+              "3m"
+            ]
+          ],
+          "native_note": "native: fixture-backed shelf only; no desktop file is read or written"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=1|first=catatan.txt|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day=",
+          "shelf-add|id=fixture-1|count=1|fixture_only=true"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Fixture-backed add/remove/clear; no OS file operation in any gate."
+      }
+    },
+    {
+      "id": "PANEL-CLIPBOARD-001",
+      "panel": "Expanded/Clipboard",
+      "source_pointer": "src/renderer/index.html:215-219; src/renderer/renderer.ts:1182-1258; src/main/store.ts:24,62",
+      "trigger": "open the Clipboard tab with no fixture clips -> exact 0 item/empty/hint copy",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(clipboard)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "clipboard",
+        "persisted_last_tab": "clipboard",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "clipboard_strings": {
+          "count_text": "0 item",
+          "clear_label": "Clear",
+          "hint": "Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.",
+          "empty_text": "Belum ada riwayat. Hanya teks yang direkam. Salin teks apa pun untuk memulai.",
+          "rows": [],
+          "native_note": "native: text-only fixture history; no real clipboard write and no auto-paste keystroke"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Text-only fixture history; no real clipboard read or write."
+      }
+    },
+    {
+      "id": "PANEL-CLIPBOARD-002",
+      "panel": "Expanded/Clipboard",
+      "source_pointer": "src/renderer/renderer.ts:1182-1258; src/main/systemControl.ts:53-60",
+      "trigger": "one fixture text clip -> Salin/Tempel feedback strings with no real clipboard write or auto-paste",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(clipboard)",
+            "ClipCopy(clip-1)",
+            "ClipPaste(clip-1)"
+          ]
+        },
+        "utility": {
+          "clips": [
+            {
+              "id": "clip-1",
+              "text": "Halo   dunia",
+              "at_age_min": 2
+            }
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "clipboard",
+        "persisted_last_tab": "clipboard",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "clipboard_strings": {
+          "count_text": "1 item",
+          "clear_label": "Clear",
+          "hint": "Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.",
+          "empty_text": "Belum ada riwayat. Hanya teks yang direkam. Salin teks apa pun untuk memulai.",
+          "rows": [
+            {
+              "id": "clip-1",
+              "text": "Halo dunia",
+              "time": "2m",
+              "copy_label": "Salin",
+              "paste_label": "Tempel",
+              "feedback": "Ditempel"
+            }
+          ],
+          "native_note": "native: text-only fixture history; no real clipboard write and no auto-paste keystroke"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=1|count=1 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=Ditempel|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day=",
+          "clip-copy|id=clip-1|feedback=Tersalin|real_clipboard_write=false",
+          "clip-paste|id=clip-1|feedback=Ditempel|auto_pastes=0|real_keystroke=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "auto_pastes=0: no Ctrl+V keystroke is synthesized in the native gates."
+      }
+    },
+    {
+      "id": "PANEL-TIMER-001",
+      "panel": "Expanded/Timer",
+      "source_pointer": "src/renderer/index.html:330-339; src/renderer/renderer.ts:1321-1325,1402-1416",
+      "trigger": "open the Timer tab with no running timer -> exact chips and idle copy",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(timer)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 110
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 110
+        },
+        "active_tab": "timer",
+        "persisted_last_tab": "timer",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "timer_strings": {
+          "chips": [
+            "1 min",
+            "5 min",
+            "10 min"
+          ],
+          "stop_label": "Stop",
+          "text": "Nothing running yet"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Deterministic fixture seconds; no wall-clock read in gates."
+      }
+    },
+    {
+      "id": "PANEL-TIMER-002",
+      "panel": "Expanded/Timer",
+      "source_pointer": "src/renderer/renderer.ts:1321-1325,1402-1416",
+      "trigger": "start 1 min, tick 30 s, pause and resume -> exact M:SS tersisa countdown",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(timer)",
+            "TimerStart(1)",
+            "TimerTick(30)",
+            "TimerPause",
+            "TimerResume"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 110
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 110
+        },
+        "active_tab": "timer",
+        "persisted_last_tab": "timer",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "timer_strings": {
+          "chips": [
+            "1 min",
+            "5 min",
+            "10 min"
+          ],
+          "stop_label": "Stop",
+          "text": "0:30 tersisa"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=0:30 tersisa|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day=",
+          "timer-start|minutes=1|remaining=60",
+          "timer-tick|remaining=30|paused=false",
+          "timer-pause|remaining=30",
+          "timer-resume|remaining=30"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Start/pause/reset/countdown are deterministic fixture transitions."
+      }
+    },
+    {
+      "id": "PANEL-REMINDERS-001",
+      "panel": "Expanded/Reminders",
+      "source_pointer": "src/renderer/index.html:340-357; src/renderer/panels.ts:227-307,874-894",
+      "trigger": "open Reminders with eyeBreakMin=0 -> exact title, sub, badge, chips, alarm and off copy",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(reminders)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "active_tab": "reminders",
+        "persisted_last_tab": "reminders",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "reminders_strings": {
+          "title": "Eye break reminder",
+          "sub": "Istirahatkan mata secara berkala",
+          "badge": "Mati",
+          "toggle": "Off",
+          "chips": [
+            "20 min",
+            "30 min",
+            "45 min",
+            "60 min"
+          ],
+          "active_min": 0,
+          "alarm_label": "Alarm menyala",
+          "try_label": "Try now",
+          "text": "Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.",
+          "native_note": "native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Notification and 740 Hz beep are intents/outcomes only; no OS notification or WebAudio."
+      }
+    },
+    {
+      "id": "PANEL-REMINDERS-002",
+      "panel": "Expanded/Reminders",
+      "source_pointer": "src/renderer/panels.ts:260-307,874-894",
+      "trigger": "select 30 min, tick 70 s and Try now -> Aktif badge, exact countdown and alarm intent outcome",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(reminders)",
+            "EyeSetMin(30)",
+            "EyeTick(70)",
+            "EyeTry"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "active_tab": "reminders",
+        "persisted_last_tab": "reminders",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "reminders_strings": {
+          "title": "Eye break reminder",
+          "sub": "Istirahatkan mata secara berkala",
+          "badge": "Aktif",
+          "toggle": "On",
+          "chips": [
+            "20 min",
+            "30 min",
+            "45 min",
+            "60 min"
+          ],
+          "active_min": 30,
+          "alarm_label": "Alarm menyala",
+          "try_label": "Try now",
+          "text": "Pengingat berikutnya dalam 28:50 · lihat jauh 20 detik.",
+          "native_note": "native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Aktif|toggle=On|min=30|text=Pengingat berikutnya dalam 28:50 · lihat jauh 20 detik.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day=",
+          "eye-alarm|notify=Istirahatkan mata|body=Lihat titik jauh selama 20 detik.|beep_hz=740|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "eye-set|min=30|badge=Aktif|remaining=1800",
+          "eye-tick|remaining=1730|min=30"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Try now records notify+beep outcomes only; no live notification is sent."
+      }
+    },
+    {
+      "id": "PANEL-WATER-001",
+      "panel": "Expanded/Water",
+      "source_pointer": "src/renderer/index.html:358-377; src/renderer/panels.ts:309-374,841-894; src/main/store.ts:46-63",
+      "trigger": "open Water with working-tree defaults -> exact 0 dari 2L, schedule, steppers and controls",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(water)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "active_tab": "water",
+        "persisted_last_tab": "water",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "water_strings": {
+          "title": "Water reminder",
+          "sub": "Minum teratur sepanjang hari",
+          "badge": "Mati",
+          "now_text": "0 dari 2L",
+          "add_label": "+140 ml",
+          "schedule": "14 kali sehari, sekitar 140 ml · 08.00–22.00",
+          "stepper_labels": [
+            "Goal",
+            "Start",
+            "Until",
+            "Every"
+          ],
+          "goal_text": "2L",
+          "start_text": "08.00",
+          "end_text": "22.00",
+          "every_text": "60 mnt",
+          "test_label": "Test",
+          "sound_label": "Bunyi",
+          "sound_on": true,
+          "toggle_label": "Aktifkan"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Mati|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Aktifkan|sound=true|day="
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Water panel copy is fixture-backed; no OS notification success is claimed."
+      }
+    },
+    {
+      "id": "PANEL-WATER-002",
+      "panel": "Expanded/Water",
+      "source_pointer": "src/renderer/panels.ts:309-374,841-894",
+      "trigger": "add +140 ml, activate, step goal and Test -> exact 140 dari 2L, 160 ml schedule and alarm outcome",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(water)",
+            "WaterAdd",
+            "WaterSetEnabled(true)",
+            "WaterStep(goal+)",
+            "WaterTest"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "active_tab": "water",
+        "persisted_last_tab": "water",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "water_strings": {
+          "title": "Water reminder",
+          "sub": "Minum teratur sepanjang hari",
+          "badge": "Aktif",
+          "now_text": "140 dari 2L",
+          "add_label": "+140 ml",
+          "schedule": "14 kali sehari, sekitar 160 ml · 08.00–22.00",
+          "stepper_labels": [
+            "Goal",
+            "Start",
+            "Until",
+            "Every"
+          ],
+          "goal_text": "2L",
+          "start_text": "08.00",
+          "end_text": "22.00",
+          "every_text": "60 mnt",
+          "test_label": "Test",
+          "sound_label": "Bunyi",
+          "sound_on": true,
+          "toggle_label": "Matikan"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Aktif|now=140 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 160 ml · 08.00–22.00|toggle=Matikan|sound=true|day=",
+          "water-alarm|notify=Waktunya minum|body=Minum segelas air, ya.|beep_hz=740|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water-add|ml=140|total=140|day=",
+          "water-enabled|on=true|badge=Aktif",
+          "water-step|key=goal+|goal=2250|start=8|end=22|every=60"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Goal stepper uses working-tree integer litres (2250 -> 2L) and rounded per-slot ml."
+      }
+    },
+    {
+      "id": "PANEL-WATER-003",
+      "panel": "Expanded/Water",
+      "source_pointer": "src/renderer/panels.ts:841-866; src/main/store.ts:56,62",
+      "trigger": "fixture day changes from 2026-11-21 to 2026-11-22 with 500 ml recorded -> daily reset to 0",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(water)",
+            "WaterTickDay(2026-11-22)"
+          ]
+        },
+        "utility": {
+          "water_ml": 500,
+          "water_day": "2026-11-21",
+          "water_enabled": true
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 254
+        },
+        "active_tab": "water",
+        "persisted_last_tab": "water",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "water_strings": {
+          "title": "Water reminder",
+          "sub": "Minum teratur sepanjang hari",
+          "badge": "Aktif",
+          "now_text": "0 dari 2L",
+          "add_label": "+140 ml",
+          "schedule": "14 kali sehari, sekitar 140 ml · 08.00–22.00",
+          "stepper_labels": [
+            "Goal",
+            "Start",
+            "Until",
+            "Every"
+          ],
+          "goal_text": "2L",
+          "start_text": "08.00",
+          "end_text": "22.00",
+          "every_text": "60 mnt",
+          "test_label": "Test",
+          "sound_label": "Bunyi",
+          "sound_on": true,
+          "toggle_label": "Matikan"
+        },
+        "utility_fingerprint": [
+          "web|sites=3|first=YT Music|url=music.youtube.com|add=+ Add a site|native=native: ShellExecute-style open intent only; no embedded browser, no network request",
+          "shelf|items=0|first=|empty=Shelf kosong. Seret file ke area di atas.|native=native: fixture-backed shelf only; no desktop file is read or written",
+          "clipboard|items=0|count=0 item|hint=Teks yang Anda salin masuk ke sini. Salin untuk memakai lagi, Tempel untuk mengetik ke aplikasi lain.|feedback=|auto_pastes=0|native=native: text-only fixture history; no real clipboard write and no auto-paste keystroke",
+          "timer|text=Nothing running yet|paused=false|chips=1 min/5 min/10 min|stop=Stop",
+          "reminders|title=Eye break reminder|badge=Mati|toggle=Off|min=0|text=Pengingat mata nonaktif. Pilih interval untuk mengaktifkan.|alarm=Alarm menyala|try=Try now|native=native: notification and beep are intents/outcomes only; no OS notification and no WebAudio playback",
+          "water|title=Water reminder|badge=Aktif|now=0 dari 2L|add=+140 ml|schedule=14 kali sehari, sekitar 140 ml · 08.00–22.00|toggle=Matikan|sound=true|day=2026-11-22",
+          "water-day|day=2026-11-22|reset=true|ml=0"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Daily reset depends only on the fixture day, never the host clock."
       }
     }
   ]

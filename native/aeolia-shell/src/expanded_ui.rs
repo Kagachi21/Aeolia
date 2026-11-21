@@ -8,6 +8,7 @@
 use crate::app_state::{FrameSnapshot, InputEvent, Intent};
 use crate::panels::{self, PanelId};
 use crate::settings::{SettingIntent, SettingsPage};
+use crate::utility::UtilityIntent;
 
 pub struct UiResult {
     /// Clicks the user made this frame, in order.
@@ -67,6 +68,12 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
                 Some(PanelId::Panels) => draw_grid(ui, &mut intents),
                 Some(PanelId::Music) => draw_music(ui, snapshot),
                 Some(PanelId::Sholat) => draw_sholat(ui, snapshot),
+                Some(PanelId::Web) => draw_web(ui, snapshot, &mut intents),
+                Some(PanelId::Shelf) => draw_shelf(ui, snapshot, &mut intents),
+                Some(PanelId::Clipboard) => draw_clipboard(ui, snapshot, &mut intents),
+                Some(PanelId::Timer) => draw_timer(ui, snapshot, &mut intents),
+                Some(PanelId::Reminders) => draw_reminders(ui, snapshot, &mut intents),
+                Some(PanelId::Water) => draw_water(ui, snapshot, &mut intents),
                 Some(_) => draw_stub(ui, snapshot),
                 None => {
                     ui.label("Expanded Mode");
@@ -314,6 +321,194 @@ fn draw_sholat(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
     ui.small(crate::media::AUDIO_NATIVE_NOTE);
 }
 
+/// Web panel (issue #19). Default sites and the working-tree add-site form are
+/// drawn from the immutable snapshot. Clicking a site records a ShellExecute-
+/// style open intent; no browser is embedded and no network call is made.
+fn draw_web(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let w = &snapshot.utility.web;
+    ui.strong(PanelId::Web.grid_label());
+    for ((name, display), full) in w.sites.iter().zip(w.site_urls.iter()) {
+        if ui.button(format!("{name} · {display}")).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::WebOpen(full.clone())));
+        }
+    }
+    // Text buffers are ephemeral egui UI state, never canonical island state.
+    let name_id = egui::Id::new("web-site-name");
+    let url_id = egui::Id::new("web-site-url");
+    let mut name = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<String>(name_id).clone());
+    let mut url = ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<String>(url_id).clone());
+    ui.horizontal(|ui| {
+        ui.label(&w.name_label);
+        ui.text_edit_singleline(&mut name).on_hover_text(&w.name_placeholder);
+    });
+    ui.horizontal(|ui| {
+        ui.label(&w.url_label);
+        ui.text_edit_singleline(&mut url).on_hover_text(&w.url_placeholder);
+    });
+    ui.ctx().data_mut(|d| {
+        *d.get_temp_mut_or_default::<String>(name_id) = name.clone();
+        *d.get_temp_mut_or_default::<String>(url_id) = url.clone();
+    });
+    if ui.button(&w.save_label).clicked() && !url.trim().is_empty() {
+        intents.push(Intent::Utility(UtilityIntent::WebAddSite(
+            name.trim().to_string(),
+            url.trim().to_string(),
+        )));
+    }
+    ui.small(&w.native_note);
+}
+
+/// Shelf panel (issue #19). Rows are fixture-backed; remove/clear emit intents
+/// and never touch a real desktop file.
+fn draw_shelf(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let s = &snapshot.utility.shelf;
+    ui.strong(&s.drop_label);
+    if s.rows.is_empty() {
+        ui.label(&s.empty_text);
+    }
+    for row in &s.rows {
+        ui.horizontal(|ui| {
+            ui.label(&row.name);
+            ui.label(&row.size);
+            ui.label(&row.time);
+            if ui.small_button("\u{00d7}").on_hover_text("Remove").clicked() {
+                intents.push(Intent::Utility(UtilityIntent::ShelfRemove(row.id.clone())));
+            }
+        });
+    }
+    if ui.small_button("Clear").clicked() {
+        intents.push(Intent::Utility(UtilityIntent::ShelfClear));
+    }
+    ui.small(&s.native_note);
+}
+
+/// Clipboard panel (issue #19). Text-only fixture history with exact working-
+/// tree Salin/Tempel/Tersalin/Ditempel/Gagal labels. No clipboard write or
+/// auto-paste keystroke is performed: both actions are intents only.
+fn draw_clipboard(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let c = &snapshot.utility.clipboard;
+    ui.horizontal(|ui| {
+        ui.strong(&c.count_text);
+        if ui.link(&c.clear_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::ClipClear));
+        }
+    });
+    ui.small(&c.hint);
+    if c.rows.is_empty() {
+        ui.label(&c.empty_text);
+    }
+    for row in &c.rows {
+        ui.horizontal(|ui| {
+            ui.label(&row.text);
+            ui.label(&row.time);
+            let copy = if row.feedback.is_empty() { row.copy_label.as_str() } else { row.feedback.as_str() };
+            if ui.small_button(copy).clicked() {
+                intents.push(Intent::Utility(UtilityIntent::ClipCopy(row.id.clone())));
+            }
+            if row.feedback.is_empty() && ui.small_button(&row.paste_label).clicked() {
+                intents.push(Intent::Utility(UtilityIntent::ClipPaste(row.id.clone())));
+            }
+        });
+    }
+    ui.small(&c.native_note);
+}
+
+/// Timer panel (issue #19). Chips and Stop are exact working-tree controls;
+/// countdown values come from deterministic fixture seconds.
+fn draw_timer(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let t = &snapshot.utility.timer;
+    ui.horizontal(|ui| {
+        for chip in &t.chips {
+            if ui.button(chip).clicked() {
+                let mins = chip.trim_end_matches(" min").parse::<u64>().unwrap_or(0);
+                intents.push(Intent::Utility(UtilityIntent::TimerStart(mins)));
+            }
+        }
+        if ui.button(&t.stop_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::TimerReset));
+        }
+    });
+    ui.label(&t.text);
+}
+
+/// Eye break reminder panel (issue #19). The countdown strings are exact;
+/// notifications and the 740 Hz beep are recorded as intents/outcomes only.
+fn draw_reminders(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let r = &snapshot.utility.reminders;
+    ui.horizontal(|ui| {
+        ui.strong(&r.title);
+        ui.label(&r.sub);
+        ui.label(&r.badge);
+    });
+    ui.horizontal(|ui| {
+        if ui.selectable_label(r.badge == crate::utility::BADGE_ON, &r.toggle).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::EyeToggle));
+        }
+        for (chip, minutes) in r.chips.iter().zip([20u32, 30, 45, 60]) {
+            if ui.selectable_label(r.active_min == minutes, chip).clicked() {
+                intents.push(Intent::Utility(UtilityIntent::EyeSetMin(minutes)));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.button(&r.alarm_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::EyeTry));
+        }
+        if ui.link(&r.try_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::EyeTry));
+        }
+    });
+    ui.label(&r.text);
+    ui.small(&r.native_note);
+}
+
+/// Water reminder panel (issue #19). Every label, stepper value and schedule
+/// string comes from the immutable fixture-backed snapshot.
+fn draw_water(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let w = &snapshot.utility.water;
+    ui.horizontal(|ui| {
+        ui.strong(&w.title);
+        ui.label(&w.sub);
+        ui.label(&w.badge);
+    });
+    ui.label(&w.now_text);
+    if ui.button(&w.add_label).clicked() {
+        intents.push(Intent::Utility(UtilityIntent::WaterAdd));
+    }
+    ui.small(&w.schedule);
+    let steppers = [
+        (w.stepper_labels[0].as_str(), "goal-", "goal+", w.goal_text.as_str()),
+        (w.stepper_labels[1].as_str(), "start-", "start+", w.start_text.as_str()),
+        (w.stepper_labels[2].as_str(), "end-", "end+", w.end_text.as_str()),
+        (w.stepper_labels[3].as_str(), "every-", "every+", w.every_text.as_str()),
+    ];
+    ui.horizontal(|ui| {
+        for (label, minus, plus, value) in steppers {
+            ui.label(label);
+            if ui.small_button("\u{2212}").clicked() {
+                intents.push(Intent::Utility(UtilityIntent::WaterStep(minus.to_string())));
+            }
+            ui.strong(value);
+            if ui.small_button("+").clicked() {
+                intents.push(Intent::Utility(UtilityIntent::WaterStep(plus.to_string())));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        if ui.button(&w.test_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::WaterTest));
+        }
+        let mut sound = w.sound_on;
+        if ui.checkbox(&mut sound, &w.sound_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::WaterSetSound(sound)));
+        }
+        if ui.link(&w.toggle_label).clicked() {
+            intents.push(Intent::Utility(UtilityIntent::WaterSetEnabled(!w.enabled)));
+        }
+    });
+    ui.small(crate::utility::REMINDER_NATIVE_NOTE);
+}
+
 fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
     if let Some(e) = &snapshot.expanded {
         ui.heading(e.active_tab.grid_label());
@@ -414,9 +609,25 @@ mod tests {
     #[test]
     fn grid_and_stub_panels_render_without_panicking() {
         let ctx = egui::Context::default();
-        for tab in [PanelId::Panels, PanelId::Web, PanelId::Deck] {
+        for tab in [PanelId::Panels, PanelId::Deck] {
             let result = draw(&ctx, &snapshot(tab), &[]);
             assert!(result.intents.is_empty());
+        }
+    }
+
+    #[test]
+    fn all_six_utility_panels_render_without_emitting_intents() {
+        let ctx = egui::Context::default();
+        for tab in [
+            PanelId::Web,
+            PanelId::Shelf,
+            PanelId::Clipboard,
+            PanelId::Timer,
+            PanelId::Reminders,
+            PanelId::Water,
+        ] {
+            let result = draw(&ctx, &snapshot(tab), &[]);
+            assert!(result.intents.is_empty(), "{} must be inert without input", tab.token());
         }
     }
 

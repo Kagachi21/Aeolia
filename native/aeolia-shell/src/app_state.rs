@@ -15,6 +15,7 @@ use crate::notifications::{NotificationFixture, NotificationState, NoticeIntent}
 use crate::panels::{self, PanelId, TodayContent};
 use crate::pill_content::{PillContentState, PillFixture, PillSnapshot};
 use crate::settings::{self, CoreSettings, SettingIntent, SettingsPage, SettingsSnapshot};
+use crate::utility::{UtilityContentState, UtilityFixture, UtilityIntent, UtilitySnapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IslandMode {
@@ -131,6 +132,9 @@ pub enum Intent {
     Notice(NoticeIntent),
     /// Media / lyrics / colors / adhan transition (issue #18).
     Media(MediaIntent),
+    /// Utility panels A transition (issue #19). Web/Shelf/Clipboard/Timer/
+    /// Reminders/Water only report intents; this is the sole mutation path.
+    Utility(UtilityIntent),
 }
 
 impl Intent {
@@ -149,7 +153,8 @@ impl Intent {
                 .or_else(|| PillIntent::parse(value).map(Self::Pill))
                 .or_else(|| SettingIntent::parse(value).map(Self::Setting))
                 .or_else(|| NoticeIntent::parse(value).map(Self::Notice))
-                .or_else(|| MediaIntent::parse(value).map(Self::Media)),
+                .or_else(|| MediaIntent::parse(value).map(Self::Media))
+                .or_else(|| UtilityIntent::parse(value).map(Self::Utility)),
         }
     }
 
@@ -162,6 +167,7 @@ impl Intent {
             Self::Setting(intent) => intent.label(),
             Self::Notice(intent) => intent.label(),
             Self::Media(intent) => intent.label(),
+            Self::Utility(intent) => intent.label(),
         }
     }
 }
@@ -278,13 +284,16 @@ pub struct FrameSnapshot {
     /// Immutable media/lyrics/colors/adhan view (issue #18). Present on every
     /// frame; adapters supply fixture results only, never canonical state.
     pub media: MediaSnapshot,
+    /// Immutable utility panels A view (issue #19). Present on every frame;
+    /// Web/Shelf/Clipboard/Timer/Reminders/Water never own canonical state.
+    pub utility: UtilitySnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={}",
+             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -299,6 +308,7 @@ impl FrameSnapshot {
             if self.media.media_playing { "playing" } else { "idle" },
             if self.media.media_title.is_empty() { "-" } else { &self.media.media_title },
             self.media.adhan_outcome,
+            self.utility.summary(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -369,6 +379,9 @@ pub struct AppState {
     /// Fixture-backed media / lyrics / colors / adhan state (issue #18). One
     /// canonical owner; adapters only supply fixture events and results.
     pub media: MediaContentState,
+    /// Fixture-backed utility panels A state (issue #19). AppState is its only
+    /// mutator; no OS clipboard/file/network/notification capability is used.
+    pub utility: UtilityContentState,
 }
 
 impl Default for AppState {
@@ -391,6 +404,7 @@ impl Default for AppState {
             notifications: NotificationState::default(),
             city: "Jakarta",
             media: MediaContentState::default(),
+            utility: UtilityContentState::default(),
         }
     }
 }
@@ -475,6 +489,7 @@ impl AppState {
             },
             Intent::Notice(intent) => self.notifications.apply(intent),
             Intent::Media(intent) => self.media.apply(intent, &self.core),
+            Intent::Utility(intent) => self.utility.apply(intent),
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -525,6 +540,17 @@ impl AppState {
     /// Fixture adapters supply results only; AppState owns canonical state.
     pub fn load_media_fixture(&mut self, fixture: &MediaFixture) {
         self.media.load_fixture(fixture);
+    }
+
+    /// Inject deterministic Web/Shelf/Clipboard/Timer/Reminders/Water inputs
+    /// (issue #19). Adapters supply fixture results only; no real OS state.
+    pub fn load_utility_fixture(&mut self, fixture: &UtilityFixture) {
+        self.utility.load_fixture(fixture);
+    }
+
+    /// Exact utility fingerprint the Golden Matrix asserts.
+    pub fn utility_fingerprint(&self) -> Vec<String> {
+        self.snapshot().utility.lines
     }
 
     /// Exact media fingerprint the Golden Matrix asserts.
@@ -674,6 +700,7 @@ impl AppState {
             pill: pill_state.snapshot(&self.core, self.mode == IslandMode::Pill),
             notifications: self.notification_snapshot(),
             media,
+            utility: self.utility.snapshot(),
         }
     }
 }

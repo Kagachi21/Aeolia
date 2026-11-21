@@ -30,6 +30,7 @@ use crate::media::MediaFixture;
 use crate::notifications::NotificationFixture;
 use crate::panels;
 use crate::pill_content::PillFixture;
+use crate::utility::UtilityFixture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -114,6 +115,10 @@ pub struct RowFixture {
     /// inert adapter, so all earlier rows keep their exact verdicts.
     #[serde(default)]
     pub media: MediaFixture,
+    /// Optional issue #19 utility panels A inputs. Defaults to working-tree
+    /// inert fixtures, so all earlier rows keep their exact verdicts.
+    #[serde(default)]
+    pub utility: UtilityFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -260,6 +265,27 @@ pub struct RowExpected {
     /// Issue #18: exact Sholat panel strings.
     #[serde(default)]
     pub sholat_strings: Option<SholatStringsExpected>,
+    /// Issue #19: exact ordered utility fingerprint (six panels + intents).
+    #[serde(default)]
+    pub utility_fingerprint: Option<Vec<String>>,
+    /// Issue #19: exact Web panel strings.
+    #[serde(default)]
+    pub web_strings: Option<WebStringsExpected>,
+    /// Issue #19: exact Shelf panel strings.
+    #[serde(default)]
+    pub shelf_strings: Option<ShelfStringsExpected>,
+    /// Issue #19: exact Clipboard panel strings.
+    #[serde(default)]
+    pub clipboard_strings: Option<ClipboardStringsExpected>,
+    /// Issue #19: exact Timer panel strings.
+    #[serde(default)]
+    pub timer_strings: Option<TimerStringsExpected>,
+    /// Issue #19: exact Reminders (eye break) panel strings.
+    #[serde(default)]
+    pub reminders_strings: Option<RemindersStringsExpected>,
+    /// Issue #19: exact Water panel strings.
+    #[serde(default)]
+    pub water_strings: Option<WaterStringsExpected>,
 }
 
 /// Exact Music panel strings from `MediaSnapshot::music`.
@@ -293,6 +319,100 @@ pub struct SholatStringsExpected {
     pub hint: String,
     pub times: Vec<(String, String)>,
     pub empty: String,
+}
+
+/// Exact Web panel strings (issue #19), from `src/renderer/index.html:189-196`
+/// and `src/renderer/renderer.ts:1055-1079`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct WebStringsExpected {
+    /// (site name, scheme-stripped display URL) in working-tree order.
+    pub sites: Vec<(String, String)>,
+    pub add_site: String,
+    pub name_label: String,
+    pub name_placeholder: String,
+    pub url_label: String,
+    pub url_placeholder: String,
+    pub save_label: String,
+    pub native_note: String,
+}
+
+/// Exact Shelf panel strings (issue #19): (name, `X.X KB`, relative time).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ShelfStringsExpected {
+    pub drop_label: String,
+    pub empty_text: String,
+    pub rows: Vec<(String, String, String)>,
+    pub native_note: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ClipRowExpected {
+    pub id: String,
+    pub text: String,
+    pub time: String,
+    pub copy_label: String,
+    pub paste_label: String,
+    pub feedback: String,
+}
+
+/// Exact Clipboard panel strings (issue #19), text history only.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ClipboardStringsExpected {
+    pub count_text: String,
+    pub clear_label: String,
+    pub hint: String,
+    pub empty_text: String,
+    pub rows: Vec<ClipRowExpected>,
+    pub native_note: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct TimerStringsExpected {
+    pub chips: Vec<String>,
+    pub stop_label: String,
+    pub text: String,
+}
+
+/// Exact eye-break reminder strings (issue #19).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct RemindersStringsExpected {
+    pub title: String,
+    pub sub: String,
+    pub badge: String,
+    pub toggle: String,
+    pub chips: Vec<String>,
+    pub active_min: u32,
+    pub alarm_label: String,
+    pub try_label: String,
+    pub text: String,
+    pub native_note: String,
+}
+
+/// Exact Water reminder strings (issue #19).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct WaterStringsExpected {
+    pub title: String,
+    pub sub: String,
+    pub badge: String,
+    pub now_text: String,
+    pub add_label: String,
+    pub schedule: String,
+    pub stepper_labels: Vec<String>,
+    pub goal_text: String,
+    pub start_text: String,
+    pub end_text: String,
+    pub every_text: String,
+    pub test_label: String,
+    pub sound_label: String,
+    pub sound_on: bool,
+    pub toggle_label: String,
 }
 
 /// Exact Pill content assertions (issue #16). Compared against the immutable
@@ -641,6 +761,9 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     state.load_notification_fixture(&row.fixture.notifications);
     // Issue #18: inject media/lyrics/colors/adhan adapter results only.
     state.load_media_fixture(&row.fixture.media);
+    // Issue #19: inject Web/Shelf/Clipboard/Timer/Reminders/Water fixture
+    // results only. No real URL, file, clipboard or notification is touched.
+    state.load_utility_fixture(&row.fixture.utility);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -919,6 +1042,114 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         };
         if &got != expected {
             failures.push(format!("sholat_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+
+    // ---- Optional issue #19 utility panel assertions ----
+    let u = &snapshot.utility;
+    if let Some(expected) = &row.expected.utility_fingerprint {
+        let got = state.utility_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "utility_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "utility_fingerprint length: expected {}, got {}",
+                    expected.len(),
+                    got.len()
+                ));
+            }
+        }
+    }
+    if let Some(expected) = &row.expected.web_strings {
+        let w = &u.web;
+        let got = WebStringsExpected {
+            sites: w.sites.clone(),
+            add_site: w.add_site.clone(),
+            name_label: w.name_label.clone(),
+            name_placeholder: w.name_placeholder.clone(),
+            url_label: w.url_label.clone(),
+            url_placeholder: w.url_placeholder.clone(),
+            save_label: w.save_label.clone(),
+            native_note: w.native_note.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("web_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.shelf_strings {
+        let s = &u.shelf;
+        let got = ShelfStringsExpected {
+            drop_label: s.drop_label.clone(),
+            empty_text: s.empty_text.clone(),
+            rows: s.rows.iter().map(|r| (r.name.clone(), r.size.clone(), r.time.clone())).collect(),
+            native_note: s.native_note.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("shelf_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.clipboard_strings {
+        let c = &u.clipboard;
+        let got = ClipboardStringsExpected {
+            count_text: c.count_text.clone(),
+            clear_label: c.clear_label.clone(),
+            hint: c.hint.clone(),
+            empty_text: c.empty_text.clone(),
+            rows: c.rows.iter().map(|r| ClipRowExpected {
+                id: r.id.clone(),
+                text: r.text.clone(),
+                time: r.time.clone(),
+                copy_label: r.copy_label.clone(),
+                paste_label: r.paste_label.clone(),
+                feedback: r.feedback.clone(),
+            }).collect(),
+            native_note: c.native_note.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("clipboard_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.timer_strings {
+        let t = &u.timer;
+        let got = TimerStringsExpected {
+            chips: t.chips.clone(), stop_label: t.stop_label.clone(), text: t.text.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("timer_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.reminders_strings {
+        let r = &u.reminders;
+        let got = RemindersStringsExpected {
+            title: r.title.clone(), sub: r.sub.clone(), badge: r.badge.clone(),
+            toggle: r.toggle.clone(), chips: r.chips.clone(), active_min: r.active_min,
+            alarm_label: r.alarm_label.clone(), try_label: r.try_label.clone(),
+            text: r.text.clone(), native_note: r.native_note.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("reminders_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.water_strings {
+        let w = &u.water;
+        let got = WaterStringsExpected {
+            title: w.title.clone(), sub: w.sub.clone(), badge: w.badge.clone(),
+            now_text: w.now_text.clone(), add_label: w.add_label.clone(),
+            schedule: w.schedule.clone(), stepper_labels: w.stepper_labels.clone(),
+            goal_text: w.goal_text.clone(), start_text: w.start_text.clone(),
+            end_text: w.end_text.clone(), every_text: w.every_text.clone(),
+            test_label: w.test_label.clone(), sound_label: w.sound_label.clone(),
+            sound_on: w.sound_on, toggle_label: w.toggle_label.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("water_strings: expected {:?}, got {:?}", expected, got));
         }
     }
 
@@ -1365,5 +1596,92 @@ mod tests {
         assert!(json.contains("\"ok\": true"));
         assert!(json.contains("\"passed\": true"));
         assert!(json.contains("evidence/SYNTHETIC-001.png"));
+    }
+
+    /// Build the six exact expected string sets from the same pure utility
+    /// snapshot the runtime renders, then prove each comparison catches a lie.
+    #[test]
+    fn golden_probe_detects_wrong_utility_panel_strings() {
+        let u = crate::utility::UtilityContentState::default().snapshot();
+        let mut row = synthetic_row();
+        let web = WebStringsExpected {
+            sites: u.web.sites.clone(),
+            add_site: u.web.add_site.clone(),
+            name_label: u.web.name_label.clone(),
+            name_placeholder: u.web.name_placeholder.clone(),
+            url_label: u.web.url_label.clone(),
+            url_placeholder: u.web.url_placeholder.clone(),
+            save_label: u.web.save_label.clone(),
+            native_note: u.web.native_note.clone(),
+        };
+        let timer = TimerStringsExpected {
+            chips: u.timer.chips.clone(),
+            stop_label: u.timer.stop_label.clone(),
+            text: u.timer.text.clone(),
+        };
+        let water = WaterStringsExpected {
+            title: u.water.title.clone(),
+            sub: u.water.sub.clone(),
+            badge: u.water.badge.clone(),
+            now_text: u.water.now_text.clone(),
+            add_label: u.water.add_label.clone(),
+            schedule: u.water.schedule.clone(),
+            stepper_labels: u.water.stepper_labels.clone(),
+            goal_text: u.water.goal_text.clone(),
+            start_text: u.water.start_text.clone(),
+            end_text: u.water.end_text.clone(),
+            every_text: u.water.every_text.clone(),
+            test_label: u.water.test_label.clone(),
+            sound_label: u.water.sound_label.clone(),
+            sound_on: u.water.sound_on,
+            toggle_label: u.water.toggle_label.clone(),
+        };
+        row.expected.web_strings = Some(web.clone());
+        row.expected.timer_strings = Some(timer.clone());
+        row.expected.water_strings = Some(water.clone());
+        assert!(evaluate_row(&row).passed(), "correct strings must pass");
+
+        let mut wrong_web = row.clone();
+        wrong_web.expected.web_strings.as_mut().unwrap().add_site = "Open browser".into();
+        let result = evaluate_row(&wrong_web);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("web_strings")));
+
+        let mut wrong_timer = row.clone();
+        wrong_timer.expected.timer_strings.as_mut().unwrap().text = "0:00 tersisa".into();
+        let result = evaluate_row(&wrong_timer);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("timer_strings")));
+
+        let mut wrong_water = row.clone();
+        wrong_water.expected.water_strings.as_mut().unwrap().schedule = "9 kali sehari".into();
+        let result = evaluate_row(&wrong_water);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("water_strings")));
+    }
+
+    #[test]
+    fn golden_probe_detects_dishonest_utility_capability_claims() {
+        let lines = AppState::default().utility_fingerprint();
+        let mut row = synthetic_row();
+        row.expected.utility_fingerprint = Some(lines.clone());
+        assert!(evaluate_row(&row).passed(), "default utility fingerprint must pass");
+
+        // No embedded browser and no auto-paste may be claimed by any row.
+        let web_index = lines.iter().position(|l| l.starts_with("web|")).unwrap();
+        let clip_index = lines.iter().position(|l| l.starts_with("clipboard|")).unwrap();
+        let mut lying = row.clone();
+        lying.expected.utility_fingerprint.as_mut().unwrap()[web_index] =
+            lines[web_index].replace("no embedded browser", "embedded browser ready");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("utility_fingerprint")));
+
+        let mut lying = row;
+        lying.expected.utility_fingerprint.as_mut().unwrap()[clip_index] =
+            lines[clip_index].replace("auto_pastes=0", "auto_pastes=1");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("utility_fingerprint")));
     }
 }
