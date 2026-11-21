@@ -1,6 +1,6 @@
 {
-  "schema": "aeolia.golden-matrix.pill.v1",
-  "description": "First Golden Matrix rows for the native Clock Pill (issue #11). Each row pins exact user-visible strings and geometry outcomes. Evaluated by native/aeolia-shell/src/golden.rs and printed by `cargo run -- --self-test`.",
+  "schema": "aeolia.golden-matrix.v1",
+  "description": "Golden Matrix rows for the native Aeolia shell (issues #11/#12). Row contract: id, panel, source_pointer, trigger, fixture, expected, probe, plus optional advisory evidence. Evaluated by native/aeolia-shell/src/golden.rs; QA runs `cargo run -- --matrix --json` (no window, no network). Screenshot paths, when present, are advisory evidence only and are never compared or gated.",
   "source_of_truth": {
     "clock_and_date": "src/renderer/renderer.ts:247,305-312 (HH:MM via pad; d MMM via id-ID month:'short')",
     "geometry": "src-tauri/src/geometry.rs:23-151 and src/main/bounds.ts:77-140 (logical source of truth; working-tree Pill default 150x36 with no universal height floor; centre/left/right, edgeMargin, islandScale, monitor clamp)",
@@ -27,7 +27,11 @@
         "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
         "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 }
       },
-      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/PILL-CLOCK-001.png",
+        "note": "Advisory pointer for human QA: the path need not exist and is never compared or gated by the harness."
+      }
     },
     {
       "id": "PILL-CLOCK-002",
