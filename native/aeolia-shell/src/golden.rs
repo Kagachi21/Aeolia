@@ -137,6 +137,18 @@ pub struct SettingsFixture {
     pub edge_margin: i64,
     pub offset_x: i64,
     pub offset_y: i64,
+    /// Optional issue #14 assertions; defaults keep old rows compatible.
+    #[serde(default = "default_card_width")]
+    pub card_width: i64,
+    #[serde(default = "default_animation_ms")]
+    pub animation_ms: i64,
+}
+
+fn default_card_width() -> i64 {
+    crate::geometry::CARD_LOGICAL_WIDTH
+}
+fn default_animation_ms() -> i64 {
+    crate::geometry::DEFAULT_ANIMATION_MS
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -183,6 +195,89 @@ pub struct RowExpected {
     pub open_source: Option<String>,
     #[serde(default)]
     pub today_strings: Option<TodayStringsExpected>,
+    // ---- Optional issue #14 Settings assertions (v1 schema stays compatible) ----
+    #[serde(default)]
+    pub settings_open: Option<bool>,
+    #[serde(default)]
+    pub settings_page: Option<String>,
+    #[serde(default)]
+    pub settings_shell: Option<SettingsShellExpected>,
+    #[serde(default)]
+    pub settings_pages: Option<Vec<SettingsPageExpected>>,
+    /// Exact General/Appearance strings from `SettingsRow::fingerprint()`.
+    #[serde(default)]
+    pub settings_general: Option<Vec<String>>,
+    #[serde(default)]
+    pub settings_appearance: Option<Vec<String>>,
+    /// Core values after applied setting intents (immediate re-application).
+    #[serde(default)]
+    pub core_expect: Option<CoreExpected>,
+    /// Values after an in-memory JSON save/load round-trip (no HOME write).
+    #[serde(default)]
+    pub persist_round_trip: Option<CoreExpected>,
+}
+
+/// Exact shell strings from `src/settings/settings.html:10-27`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct SettingsShellExpected {
+    pub brand: String,
+    pub search_placeholder: String,
+    pub footer: String,
+    pub header: String,
+    pub close_label: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct SettingsPageExpected {
+    pub token: String,
+    pub implemented: bool,
+}
+
+/// Subset of core settings asserted by Geometry / persistence rows.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct CoreExpected {
+    pub card_width: Option<i64>,
+    pub island_position: Option<String>,
+    pub edge_margin: Option<i64>,
+    pub animation_ms: Option<i64>,
+    pub island_scale: Option<String>,
+}
+
+impl CoreExpected {
+    /// Compare only the fields the row chose to assert; `None` means "don't
+    /// care", so a row can check persistence of one value without restating
+    /// the whole schema.
+    fn mismatches(&self, core: &crate::settings::CoreSettings) -> Vec<String> {
+        let mut out = Vec::new();
+        if let Some(v) = self.card_width {
+            if core.cardWidth != v {
+                out.push(format!("core.card_width: expected {v}, got {}", core.cardWidth));
+            }
+        }
+        if let Some(v) = &self.island_position {
+            if &core.islandPosition != v {
+                out.push(format!("core.island_position: expected '{v}', got '{}'", core.islandPosition));
+            }
+        }
+        if let Some(v) = self.edge_margin {
+            if core.edgeMargin != v {
+                out.push(format!("core.edge_margin: expected {v}, got {}", core.edgeMargin));
+            }
+        }
+        if let Some(v) = self.animation_ms {
+            if core.animationMs != v {
+                out.push(format!("core.animation_ms: expected {v}, got {}", core.animationMs));
+            }
+        }
+        if let Some(v) = &self.island_scale {
+            if &core.islandScale != v {
+                out.push(format!("core.island_scale: expected '{v}', got '{}'", core.islandScale));
+            }
+        }
+        out
+    }
 }
 
 /// Exact Today strings asserted by the fixture-backed panel row.
@@ -357,6 +452,8 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         edge_margin: row.fixture.settings.edge_margin,
         offset_x: row.fixture.settings.offset_x,
         offset_y: row.fixture.settings.offset_y,
+        card_width: row.fixture.settings.card_width,
+        animation_ms: row.fixture.settings.animation_ms,
     }
     .clamped();
     let monitor: MonitorRect = row.fixture.monitor.into();
@@ -495,6 +592,64 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         if &got != expected {
             failures.push(format!("today_strings: expected {:?}, got {:?}", expected, got));
         }
+    }
+
+    // ---- Optional issue #14 Settings assertions ----
+    let settings_view = state.settings_snapshot();
+    if let Some(expected) = row.expected.settings_open {
+        if settings_view.open != expected {
+            failures.push(format!("settings_open: expected {expected}, got {}", settings_view.open));
+        }
+    }
+    if let Some(expected) = &row.expected.settings_page {
+        let got = settings_view.active_page.token();
+        if got != expected {
+            failures.push(format!("settings_page: expected '{expected}', got '{got}'"));
+        }
+    }
+    if let Some(expected) = &row.expected.settings_shell {
+        let got = SettingsShellExpected {
+            brand: settings_view.brand.to_string(),
+            search_placeholder: settings_view.search_placeholder.to_string(),
+            footer: settings_view.footer.to_string(),
+            header: settings_view.header.to_string(),
+            close_label: settings_view.close_label.to_string(),
+        };
+        if &got != expected {
+            failures.push(format!("settings_shell: expected {expected:?}, got {got:?}"));
+        }
+    }
+    if let Some(expected) = &row.expected.settings_pages {
+        let got: Vec<crate::settings::SettingsPageEntry> = settings_view.pages.clone();
+        let got_simple: Vec<SettingsPageExpected> = got
+            .iter()
+            .map(|p| SettingsPageExpected { token: p.token.to_string(), implemented: p.implemented })
+            .collect();
+        if &got_simple != expected {
+            failures.push(format!("settings_pages: expected {expected:?}, got {got_simple:?}"));
+        }
+    }
+    if let Some(expected) = &row.expected.settings_general {
+        let got = settings_view.general.fingerprint();
+        if &got != expected {
+            failures.push(format!("settings_general: expected {expected:?}, got {got:?}"));
+        }
+    }
+    if let Some(expected) = &row.expected.settings_appearance {
+        let got = settings_view.appearance.fingerprint();
+        if &got != expected {
+            failures.push(format!("settings_appearance: expected {expected:?}, got {got:?}"));
+        }
+    }
+    if let Some(expected) = &row.expected.core_expect {
+        failures.extend(expected.mismatches(&state.core));
+    }
+    if let Some(expected) = &row.expected.persist_round_trip {
+        // Pure in-memory JSON round-trip: the same serializer/deserializer the
+        // file store uses, with no HOME write (ADR-0004 deterministic fixture).
+        let json = crate::settings::to_json(&state.core);
+        let reloaded = crate::settings::from_json(&json);
+        failures.extend(expected.mismatches(&reloaded));
     }
 
     RowResult { id: row.id.clone(), failures }
@@ -637,6 +792,51 @@ mod tests {
         let result = evaluate_row(&row);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("today_strings")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_settings_route() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["Open".into(), "OpenSettings".into()];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.settings_open = Some(false); // wrong: OpenSettings sets it true
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("settings_open")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_general_strings() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["OpenSettings".into()];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.settings_general = Some(vec!["page|Wrong".into()]);
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("settings_general")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_persisted_core_value() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["OpenSettings".into(), "SetCardWidth(420)".into()];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 750, y: 4, width: 420, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 750, y: 4, width: 420, height: 242 };
+        row.expected.persist_round_trip = Some(CoreExpected {
+            card_width: Some(520), // wrong: 420 was saved
+            ..CoreExpected::default()
+        });
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("card_width")));
     }
 
     #[test]

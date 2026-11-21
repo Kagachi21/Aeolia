@@ -20,6 +20,7 @@ mod geometry;
 mod golden;
 mod host;
 mod panels;
+mod settings;
 mod shell;
 
 use app_state::{AppState, Intent, IslandMode, OpenSource};
@@ -27,6 +28,7 @@ use clock::ClockSnapshot;
 use geometry::{GeometrySettings, IslandPosition, IslandScale, IslandStyle, MonitorRect};
 use host::RenderHost;
 use panels::PanelId;
+use settings::SettingsStore;
 use std::env;
 use windows::core::Result;
 use windows::Win32::Foundation::HWND;
@@ -65,6 +67,8 @@ fn fixture_settings(row: &golden::GoldenRow) -> GeometrySettings {
         edge_margin: row.fixture.settings.edge_margin,
         offset_x: row.fixture.settings.offset_x,
         offset_y: row.fixture.settings.offset_y,
+        card_width: row.fixture.settings.card_width,
+        animation_ms: row.fixture.settings.animation_ms,
     }
     .clamped()
 }
@@ -314,12 +318,140 @@ fn self_test(frames: u32) -> i32 {
         failures += 1;
     }
 
+    // ---- Settings foundation (issue #14), deterministic and HOME-free ----
+    println!("------------------------------------------------------------");
+    println!("[self-test] Settings: open -> read -> change -> reapply -> save -> load");
+    let store = settings::MemorySettingsStore::default();
+    let mut settings_state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    settings_state.replace_core(store.load()); // empty store -> honest defaults
+    println!("[settings] store={} defaults cardWidth={} position={}",
+        store.describe(), settings_state.core.cardWidth, settings_state.core.islandPosition);
+
+    // Route: Expanded Mode gear -> OpenSettings. Still one process, egui gated.
+    settings_state.apply(Intent::Open(OpenSource::Click));
+    settings_state.apply(Intent::Setting(settings::SettingIntent::OpenSettings));
+    let snap = settings_state.snapshot();
+    if !snap.settings.open || snap.settings.active_page != settings::SettingsPage::General {
+        eprintln!("[settings] open route failed: open={} page={}",
+            snap.settings.open, snap.settings.active_page.token());
+        failures += 1;
+    }
+    if snap.mode != IslandMode::Expanded || snap.expanded.is_none() {
+        eprintln!("[settings] Settings must stay inside Expanded Mode with egui mounted");
+        failures += 1;
+    }
+    println!("[settings] {} | page={} | shell='{}' '{}' '{}'",
+        snap.state_line().split(" clock=").next().unwrap_or(""),
+        snap.settings.active_page.token(),
+        snap.settings.header, snap.settings.search_placeholder, snap.settings.footer);
+
+    // Read: exact General labels/descriptions/default control states.
+    let general = snap.settings.general.fingerprint();
+    for expected in [
+        "page|General",
+        "Startup|Run at startup|Daftarkan Aeolia ke login Windows.|toggle|off",
+        "Startup|Poll interval|Seberapa sering jendela aktif diperiksa.|slider|500 ms",
+        "Behaviour|When the island opens|Tab yang dibuka saat kartu muncul.|segment|Last tab",
+    ] {
+        if !general.iter().any(|line| line == expected) {
+            eprintln!("[settings] missing General exact string: '{expected}'");
+            failures += 1;
+        }
+    }
+    // Read: exact Appearance labels/default control states after page switch.
+    settings_state.apply(Intent::Setting(settings::SettingIntent::SelectPage(settings::SettingsPage::Appearance)));
+    let appearance = settings_state.snapshot().settings.appearance.fingerprint();
+    for expected in [
+        "page|Appearance",
+        "Island style|Dynamic|A floating pill with a shadow.|choice|on",
+        "Theme|Black||swatch|on",
+        "Size|Medium||segment|on",
+        "Ukuran island|Otomatis|Ukuran island mengikuti lebar layar.|toggle|on",
+    ] {
+        if !appearance.iter().any(|line| line == expected) {
+            eprintln!("[settings] missing Appearance exact string: '{expected}'");
+            failures += 1;
+        }
+    }
+    println!("[settings] read: {} General strings, {} Appearance strings verified",
+        general.len(), appearance.len());
+
+    // Change + immediate re-application: cardWidth re-anchors the Expanded
+    // card on the very next frame; position changes the anchor too. Pill keeps
+    // 150x36 and is never click-through (ADR-0007, no 39px floor).
+    let before = settings_state.snapshot().logical_rect;
+    settings_state.apply(Intent::Setting(settings::SettingIntent::SetCardWidth(520)));
+    let after_width = settings_state.snapshot().logical_rect;
+    if (before.width, after_width.width) != (360, 520) || after_width.x != 700 {
+        eprintln!("[settings] cardWidth re-apply failed: before={before:?} after={after_width:?}");
+        failures += 1;
+    }
+    match render_and_apply(hwnd, &mut render_host, &mut settings_state) {
+        Ok(frame) if frame.egui_draw.starts_with("MOUNTED") && frame.present_hr >= 0 => {
+            println!("[settings] cardWidth=520 re-applied: {}", settings_state.snapshot().geometry_line());
+        }
+        Ok(frame) => {
+            eprintln!("[settings] Settings frame invalid: egui={} present={}", frame.egui_draw, frame.present_hr);
+            failures += 1;
+        }
+        Err(e) => {
+            eprintln!("[settings] Settings frame failed: {e}");
+            failures += 1;
+        }
+    }
+    settings_state.apply(Intent::Setting(settings::SettingIntent::SetPosition(IslandPosition::Left)));
+    let after_position = settings_state.snapshot().logical_rect;
+    if after_position.x != 4 || settings_state.core.islandPosition != "left" {
+        eprintln!("[settings] position re-apply failed: rect={after_position:?}");
+        failures += 1;
+    }
+    if IslandMode::Pill.click_through() {
+        eprintln!("[settings] Pill must remain non-click-through (ADR-0007)");
+        failures += 1;
+    }
+    let pill = geometry::pill_bounds(&settings_state.geometry(), DETERMINISTIC_MONITOR);
+    if (pill.width, pill.height) != (150, 36) {
+        eprintln!("[settings] Pill geometry drifted after Settings edits: {pill:?}");
+        failures += 1;
+    }
+
+    // Save -> load through the in-memory adapter (no real HOME write).
+    if let Err(e) = store.save(&settings_state.core) {
+        eprintln!("[settings] save failed: {e}");
+        failures += 1;
+    }
+    let mut reloaded = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    reloaded.replace_core(store.load());
+    let restored = reloaded.geometry();
+    if restored.card_width != 520 || restored.position != IslandPosition::Left {
+        eprintln!("[settings] load round-trip failed: cardWidth={} position={:?}",
+            restored.card_width, restored.position);
+        failures += 1;
+    }
+    reloaded.apply(Intent::Setting(settings::SettingIntent::CloseSettings));
+    if reloaded.settings_open {
+        eprintln!("[settings] CloseSettings did not close the surface");
+        failures += 1;
+    }
+    println!("[settings] save/load round-trip: cardWidth={} position={:?} ({} save(s))",
+        restored.card_width, restored.position, store.save_count());
+
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 6 transition steps.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 6 transition steps + Settings open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through.");
-        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes.");
+        println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes (12 existing + 5 Settings rows).");
         println!("[NOTE] hotkey open is an explicit stub for a later OS-integration ticket.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
@@ -328,9 +460,32 @@ fn self_test(frames: u32) -> i32 {
     if failures > 0 { 4 } else { 0 }
 }
 
+/// Interactive-only persistence: save after a render if egui emitted a
+/// setting intent that changed canonical settings. The self-test uses the
+/// in-memory store instead, so this never writes to HOME during verification.
+fn persist_if_changed(
+    store: &settings::FileSettingsStore,
+    last_saved: &mut settings::CoreSettings,
+    core: &settings::CoreSettings,
+) {
+    if last_saved != core {
+        match store.save(core) {
+            Ok(()) => *last_saved = core.clone(),
+            Err(e) => eprintln!("[settings] could not persist: {e}"),
+        }
+    }
+}
+
 fn run_interactive() -> i32 {
     shell::set_dpi_awareness();
-    let initial = geometry::pill_bounds(&GeometrySettings::default(), DETERMINISTIC_MONITOR);
+    // Interactive mode uses the real local JSON store; the self-test never
+    // touches HOME. A missing or invalid file falls back to working-tree
+    // defaults through `FileSettingsStore::load`.
+    let store = settings::FileSettingsStore::default_path();
+    let persisted = store.load();
+    let mut last_saved = persisted.clone();
+    println!("[settings] persistence file: {}", store.path().display());
+    let initial = geometry::pill_bounds(&persisted.to_geometry(), DETERMINISTIC_MONITOR);
     let physical = geometry::logical_to_physical(initial, 1.0);
     let hwnd = match shell::create_window(physical.width, physical.height, true) {
         Ok(h) => h,
@@ -342,7 +497,7 @@ fn run_interactive() -> i32 {
     // Re-anchor using the live monitor + DPI after the HWND exists.
     let live_monitor = shell::monitor_dip(hwnd);
     let live_scale = shell::dpi_scale(hwnd);
-    let settings = GeometrySettings::default();
+    let settings = persisted.to_geometry();
     let rect = geometry::logical_to_physical(
         geometry::pill_bounds(&settings, live_monitor),
         live_scale,
@@ -366,6 +521,7 @@ fn run_interactive() -> i32 {
     println!("[device] driver={} feature_level={:#x} glass={}", report.driver, report.feature_level, report.glass_shader);
 
     let mut state = AppState::default();
+    state.replace_core(persisted);
     state.monitor = live_monitor;
     state.dpi_scale = live_scale;
     shell::set_mode(state.mode);
@@ -379,7 +535,9 @@ fn run_interactive() -> i32 {
             match msg.message {
                 WM_TIMER if msg.wParam.0 == CLOCK_TIMER_ID as usize => {
                     state.advance();
-                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                    let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
+                    persist_if_changed(&store, &mut last_saved, &state.core);
+                    if let Err(e) = rendered {
                         eprintln!("[frame {}] render failed: {e}", state.frame);
                     }
                 }
@@ -388,20 +546,26 @@ fn run_interactive() -> i32 {
                     // it must not become an egui click in the Expanded card.
                     let _ = shell::drain_input();
                     state.apply(Intent::Open(OpenSource::Click));
-                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                    let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
+                    persist_if_changed(&store, &mut last_saved, &state.core);
+                    if let Err(e) = rendered {
                         eprintln!("[open/click] render failed: {e}");
                     }
                 }
                 shell::WM_APP_HOVER_OPEN => {
                     let _ = shell::drain_input();
                     state.apply(Intent::Open(OpenSource::HoverTimer));
-                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                    let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
+                    persist_if_changed(&store, &mut last_saved, &state.core);
+                    if let Err(e) = rendered {
                         eprintln!("[open/hover] render failed: {e}");
                     }
                 }
                 shell::WM_APP_CLOSE => {
                     state.apply(Intent::Close);
-                    if let Err(e) = render_and_apply(hwnd, &mut render_host, &mut state) {
+                    let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
+                    persist_if_changed(&store, &mut last_saved, &state.core);
+                    if let Err(e) = rendered {
                         eprintln!("[close] render failed: {e}");
                     }
                 }

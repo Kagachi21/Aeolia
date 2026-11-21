@@ -11,6 +11,7 @@ use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
 use crate::panels::{self, PanelId, TodayContent};
+use crate::settings::{self, CoreSettings, SettingIntent, SettingsPage, SettingsSnapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IslandMode {
@@ -69,6 +70,9 @@ pub enum Intent {
     Open(OpenSource),
     Close,
     SelectTab(PanelId),
+    /// Settings is a pure view: it emits these intents and never writes
+    /// canonical state. `AppState::apply` is the only mutator (ADR-0005).
+    Setting(SettingIntent),
 }
 
 impl Intent {
@@ -83,7 +87,8 @@ impl Intent {
             _ => value
                 .strip_prefix("SelectTab(")
                 .and_then(|rest| rest.strip_suffix(')'))
-                .map(|token| Self::SelectTab(PanelId::parse(token))),
+                .map(|token| Self::SelectTab(PanelId::parse(token)))
+                .or_else(|| SettingIntent::parse(value).map(Self::Setting)),
         }
     }
 
@@ -92,6 +97,7 @@ impl Intent {
             Self::Open(source) => format!("Open({})", source.label()),
             Self::Close => "Close".to_string(),
             Self::SelectTab(id) => format!("SelectTab({})", id.token()),
+            Self::Setting(intent) => intent.label(),
         }
     }
 }
@@ -141,18 +147,22 @@ pub struct FrameSnapshot {
     pub physical_rect: PhysicalRect,
     /// `None` in Pill: egui has nothing to draw and receives no input.
     pub expanded: Option<ExpandedSnapshot>,
+    /// Immutable Settings view. `open` is false on ordinary island frames.
+    pub settings: SettingsSnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             clock={} date={}",
+             settings={} page={} clock={} date={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
             self.mode.egui_input(),
             if self.mode.egui_input() { "MOUNTED" } else { "SKIPPED" },
+            if self.settings.open { "OPEN" } else { "closed" },
+            self.settings.active_page.token(),
             self.clock_text,
             self.date_text,
         );
@@ -194,7 +204,13 @@ impl FrameSnapshot {
 pub struct AppState {
     pub mode: IslandMode,
     pub frame: u32,
-    pub settings: GeometrySettings,
+    /// Canonical persisted settings. The Settings surface never writes this;
+    /// only `AppState::apply` does. Geometry inputs are derived from it.
+    pub core: CoreSettings,
+    /// Settings surface route. Opens from Expanded Mode via a deterministic
+    /// intent; never a separate process or web runtime.
+    pub settings_open: bool,
+    pub settings_page: SettingsPage,
     pub monitor: MonitorRect,
     pub dpi_scale: f64,
     pub clock: ClockSnapshot,
@@ -216,7 +232,9 @@ impl Default for AppState {
         Self {
             mode: IslandMode::Pill,
             frame: 0,
-            settings: GeometrySettings::default(),
+            core: CoreSettings::default().clamped(),
+            settings_open: false,
+            settings_page: SettingsPage::General,
             monitor: MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
             dpi_scale: 1.0,
             clock: clock::now(),
@@ -242,7 +260,9 @@ impl AppState {
         Self {
             mode: IslandMode::Pill,
             frame: 0,
-            settings,
+            core: CoreSettings::from_geometry(settings).clamped(),
+            settings_open: false,
+            settings_page: SettingsPage::General,
             monitor,
             dpi_scale,
             clock,
@@ -281,24 +301,67 @@ impl AppState {
                 if self.mode == IslandMode::Expanded {
                     self.active_tab = id;
                     // Only real tabs are persisted; pinned grid/Settings are
-                    // not (`activate()`: `TABS.includes(target)`).
+                    // not (`activate()`: `TABS.includes(target)`). The Settings
+                    // tile routes to OpenSettings instead (see below).
                     if !id.is_pinned() {
                         self.persisted_last_tab = id;
                     }
                 }
             }
+            Intent::Setting(intent) => match intent {
+                SettingIntent::OpenSettings => {
+                    // Working-tree gear opens Settings from the Expanded card.
+                    // A deterministic direct route also opens the card, so egui
+                    // stays mounted and Pill/egui gating (ADR-0007) is intact.
+                    self.mode = IslandMode::Expanded;
+                    self.settings_open = true;
+                    self.settings_page = SettingsPage::General;
+                }
+                SettingIntent::CloseSettings => {
+                    self.settings_open = false;
+                }
+                SettingIntent::SelectPage(page) => {
+                    if self.settings_open {
+                        self.settings_page = page;
+                    }
+                }
+                geometry_edit => {
+                    // The ONLY mutation path for canonical settings.
+                    geometry_edit.apply_to(&mut self.core);
+                }
+            },
         }
+    }
+
+    /// Immutable geometry inputs derived from canonical settings. Both Pill
+    /// and Expanded bounds read this, so a setting edit re-applies bounds on
+    /// the very next frame without restarting.
+    pub fn geometry(&self) -> GeometrySettings {
+        self.core.to_geometry()
+    }
+
+    /// Replace canonical settings from persistence. Used at startup/load only.
+    pub fn replace_core(&mut self, core: CoreSettings) {
+        self.core = core.clamped();
+    }
+
+    /// Build the immutable Settings view for the renderer / probes.
+    pub fn settings_snapshot(&self) -> SettingsSnapshot {
+        settings::build_snapshot(self.settings_open, self.settings_page, &self.core, self.monitor)
     }
 
     /// Current logical rectangle: measured Expanded card or Pill.
     pub fn logical_rect(&self) -> LogicalRect {
         match self.mode {
-            IslandMode::Pill => crate::geometry::pill_bounds(&self.settings, self.monitor),
-            IslandMode::Expanded => crate::geometry::expanded_bounds(
-                &self.settings,
-                self.monitor,
-                self.active_tab.measured_content_height(),
-            ),
+            IslandMode::Pill => crate::geometry::pill_bounds(&self.geometry(), self.monitor),
+            IslandMode::Expanded => {
+                let content_height = if self.settings_open {
+                    settings::SETTINGS_MEASURED_CONTENT_HEIGHT
+                } else {
+                    self.active_tab.measured_content_height()
+                };
+                crate::geometry::expanded_bounds(&self.geometry(), self.monitor, content_height)
+            }
         }
     }
 
@@ -332,6 +395,7 @@ impl AppState {
             logical_rect,
             physical_rect,
             expanded,
+            settings: self.settings_snapshot(),
         }
     }
 }
@@ -440,6 +504,38 @@ mod tests {
             Intent::parse("SelectTab(today)"),
             Some(Intent::SelectTab(PanelId::Today))
         );
+        assert_eq!(
+            Intent::parse("OpenSettings"),
+            Some(Intent::Setting(SettingIntent::OpenSettings))
+        );
+        assert_eq!(
+            Intent::parse("SetCardWidth(520)"),
+            Some(Intent::Setting(SettingIntent::SetCardWidth(520)))
+        );
         assert_eq!(Intent::parse("nonsense"), None);
+    }
+
+    #[test]
+    fn settings_route_is_deterministic_and_reapplies_geometry() {
+        let mut state = state();
+        assert!(!state.snapshot().settings.open);
+        state.apply(Intent::Setting(SettingIntent::OpenSettings));
+        assert!(state.settings_open);
+        assert_eq!(state.settings_page, SettingsPage::General);
+        assert!(state.snapshot().expanded.is_some()); // egui only in Expanded
+        assert_eq!(state.snapshot().settings.active_page, SettingsPage::General);
+
+        state.apply(Intent::Setting(SettingIntent::SelectPage(SettingsPage::Appearance)));
+        assert_eq!(state.snapshot().settings.active_page, SettingsPage::Appearance);
+
+        let before = state.snapshot().logical_rect;
+        assert_eq!(before.width, 360);
+        state.apply(Intent::Setting(SettingIntent::SetCardWidth(520)));
+        let after = state.snapshot().logical_rect;
+        assert_eq!(after.width, 520); // re-applied immediately
+        assert_eq!(after.x, 700);
+
+        state.apply(Intent::Setting(SettingIntent::CloseSettings));
+        assert!(!state.settings_open);
     }
 }

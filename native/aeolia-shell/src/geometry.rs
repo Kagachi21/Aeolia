@@ -21,6 +21,11 @@ pub const PILL_LOGICAL_WIDTH: i64 = 150;
 pub const PILL_LOGICAL_HEIGHT: i64 = 36;
 /// Working-tree `cardWidth` default (`src/main/settings.ts:126`).
 pub const CARD_LOGICAL_WIDTH: i64 = 360;
+/// Working-tree `animationMs` default (`src/main/settings.ts:116`).
+pub const DEFAULT_ANIMATION_MS: i64 = 250;
+/// Working-tree `cardWidth` clamp (`src/main/settings.ts:252`): 320..=520.
+pub const CARD_WIDTH_MIN: i64 = 320;
+pub const CARD_WIDTH_MAX: i64 = 520;
 /// `measureCard()` adds the tab strip, measured content and 10 px padding
 /// (`src/renderer/renderer.ts:1007`).
 pub const TAB_STRIP_LOGICAL_HEIGHT: i64 = 28;
@@ -99,6 +104,12 @@ pub struct GeometrySettings {
     pub edge_margin: i64,
     pub offset_x: i64,
     pub offset_y: i64,
+    /// `cardWidth` from Appearance (`src/settings/settings.ts:795-801`); the
+    /// Expanded card width comes from this value, not a hardcoded constant.
+    pub card_width: i64,
+    /// `animationMs` from Island (`src/settings/settings.ts:920-922`); kept in
+    /// the persisted core settings even though geometry is applied instantly.
+    pub animation_ms: i64,
 }
 
 impl Default for GeometrySettings {
@@ -110,18 +121,25 @@ impl Default for GeometrySettings {
             edge_margin: 4,
             offset_x: 0,
             offset_y: 0,
+            card_width: CARD_LOGICAL_WIDTH,
+            animation_ms: DEFAULT_ANIMATION_MS,
         }
     }
 }
 
 impl GeometrySettings {
     /// Apply the same clamping as the current settings migration: margin
-    /// 0..=40, scale 75..=130 (unless auto).
+    /// 0..=40, scale 75..=130 (unless auto), cardWidth 320..=520 and an
+    /// animation duration from the offered Relaxed/Normal/Quick steps.
     pub fn clamped(mut self) -> Self {
         self.edge_margin = self.edge_margin.clamp(0, 40);
         if let IslandScale::Fixed(pct) = &mut self.scale {
             *pct = (*pct).clamp(SCALE_MIN, SCALE_MAX);
         }
+        self.card_width = self.card_width.clamp(CARD_WIDTH_MIN, CARD_WIDTH_MAX);
+        // The UI only offers 400/250/120; clamp to that range so an invalid
+        // persisted value falls back honestly instead of driving animation.
+        self.animation_ms = self.animation_ms.clamp(120, 400);
         self
     }
 }
@@ -192,7 +210,7 @@ pub fn expanded_bounds(
     let scale_pct = effective_scale_pct(&settings, monitor.width);
     let logical_height = (TAB_STRIP_LOGICAL_HEIGHT + measured_content_height + CARD_PADDING)
         .clamp(CARD_MIN_HEIGHT, CARD_MAX_HEIGHT);
-    let width = scaled(CARD_LOGICAL_WIDTH, scale_pct);
+    let width = scaled(settings.card_width, scale_pct);
     let height = scaled(logical_height, scale_pct);
     anchor_bounds(&settings, monitor, width, height)
 }
@@ -343,6 +361,20 @@ mod tests {
         assert_eq!(tiny.height, 72);
         let huge = expanded_bounds(&GeometrySettings::default(), PRIMARY, 5000);
         assert_eq!(huge.height, 420);
+    }
+
+    #[test]
+    fn card_width_change_reapplies_expanded_bounds_immediately() {
+        let base = GeometrySettings::default();
+        let before = expanded_bounds(&base, PRIMARY, 54);
+        assert_eq!(before.width, 360);
+        assert_eq!(before.x, 780);
+        let wider = expanded_bounds(&GeometrySettings { card_width: 520, ..base }, PRIMARY, 54);
+        assert_eq!(wider.width, 520);
+        assert_eq!(wider.x, (1920 - 520) / 2); // 700, re-anchored
+        // Pill geometry is unaffected by cardWidth and keeps the 36 px height.
+        let pill = pill_bounds(&GeometrySettings { card_width: 520, ..GeometrySettings::default() }, PRIMARY);
+        assert_eq!((pill.width, pill.height), (150, 36));
     }
 
     #[test]

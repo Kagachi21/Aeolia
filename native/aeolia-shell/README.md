@@ -1,4 +1,4 @@
-# aeolia-shell — native shell, clock Pill and Expanded Mode (issues #11-#13)
+# aeolia-shell — native shell, clock Pill, Expanded Mode and Settings (issues #11-#14)
 
 Production native Windows app skeleton for the Dynamic Island migration. This
 is **not** the throwaway composition prototype: module names describe the real
@@ -14,7 +14,7 @@ if `cargo` is not on PATH):
 ```bash
 cargo build                       # runs the shader adapter + hash gate
 cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix + negative proofs)
-cargo run -- --self-test          # deterministic Pill→Expanded→All-panels→Pill self-test; exits 0 on success
+cargo run -- --self-test          # deterministic Pill→Expanded→All-panels→Pill + Settings open/read/change/reapply/save/load; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
@@ -84,12 +84,27 @@ CI/QA should use `--self-test`.
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
 11. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
-    holds the four PILL-CLOCK rows plus eight issue-#13 rows (open, close, egui
-    gating, tab switch, All-panels, lastTab restore, Today strings, honest stub).
-   `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
-   a machine-readable verdict and `cargo test` proves the probe fails on a
-   wrong string, wrong state, wrong geometry or malformed fixture. Screenshot
-   evidence is advisory only.
+    holds the four PILL-CLOCK rows, eight issue-#13 rows (open, close, egui
+    gating, tab switch, All-panels, lastTab restore, Today strings, honest stub)
+    and five issue-#14 rows (Settings open route, General exact strings,
+    Appearance exact strings, cardWidth re-application, persistence round-trip).
+    `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
+    a machine-readable verdict and `cargo test` proves the probe fails on a
+    wrong string, wrong state, wrong geometry, wrong Settings value or malformed fixture. Screenshot
+    evidence is advisory only.
+12. **Settings foundation (issue #14).** One native egui Settings surface opens
+    from the Expanded Mode gear through the deterministic `OpenSettings`
+    intent, inside the one Rust process (no WebView/Electron/Tauri). `src/settings.rs`
+    holds the 12-page registry (General + Appearance implemented, ten honest
+    stubs for #15), exact working-tree strings/defaults/clamps, and a
+    `SettingsStore` adapter. The self-test uses an in-memory store (no HOME
+    write); interactive mode uses a local JSON file store that also round-trips
+    through the same pure serializer. Settings only emits intents — `AppState`
+    is the sole mutator — and geometry edits (`cardWidth`, `islandPosition`,
+    `islandStyle`, `islandScale`, `edgeMargin`, `islandOffset` reset,
+    `animationMs`) re-apply bounds on the next rendered frame in both Pill and
+    Expanded Mode. ADR-0007 holds: Pill is never click-through and keeps 150x36
+    with no 39px floor.
 
 ## Golden Matrix contract (`aeolia.golden-matrix.v1`)
 
@@ -122,6 +137,10 @@ default, so old fixtures still parse and the four PILL-CLOCK rows still pass.
 | `egui_sequence` | `expected` | egui state after each intent: `MOUNTED`/`SKIPPED` — proves gating across transitions, not one frozen frame. |
 | `panel_status`, `stub_text`, `tab_strip_labels`, `grid_labels` | `expected` | Registry assertions: implemented vs honest stub, exact labels/order. |
 | `today_strings` | `expected` | Exact fixture-backed Today text (`cal_date`, `cal_city`, `cal_month`, `week_header`, `holiday_agenda`, `task_count`, `tasks_empty`, `weather`, `next_event`). |
+| `settings_open`, `settings_page` | `expected` | Settings surface state and active page after the intent sequence. |
+| `settings_shell`, `settings_pages` | `expected` | Exact shell strings from `settings.html:10-27` and the 12-page registry with implemented/stub flags. |
+| `settings_general`, `settings_appearance` | `expected` | Exact page fingerprints: `page|…`, `section|…`, then `section|label|description|control=value` rows in source order. |
+| `core_expect`, `persist_round_trip` | `expected` | Core values after edits, and after an in-memory JSON save/load round-trip (no HOME write). |
 
 Top-level `source_of_truth` records the oracle files for strings, geometry and
 the locale gap. The four migrated `PILL-CLOCK-*` rows keep their original ids,
@@ -194,7 +213,7 @@ named in the failure detail; none mutates a production row.
 [window] topmost=true layered=true click_through=false no_activate=true tool_window=true thick_frame=false
 [geometry] initial physical LogicalRect { x: 885, y: 4, width: 150, height: 36 }
 [device] driver=HARDWARE feature_level=0xb000  egui renderer initialized=true
-[golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004, EXP-OPEN-001 ... EXP-STUB-008 (12 rows)
+[golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004, EXP-OPEN-001 ... EXP-STUB-008, SETTINGS-OPEN-001 ... SETTINGS-PERSIST-005 (17 rows)
 [step 02 OPEN(click)] mode=Expanded Mode tab=web last_tab=web open=click status=STUB height=54
 [step 02] logical=(780,4) 360x92 | egui=MOUNTED | Present(hr=0x00000000)
 [step 03 TAB(today)] mode=Expanded Mode tab=today last_tab=today status=IMPLEMENTED height=204
@@ -221,8 +240,12 @@ named in the failure detail; none mutates a production row.
   72..420 clamp is the safety net. A later ticket may feed real egui metrics
   through `UiResult::measured_content_height` without changing state ownership.
 - **No encoder/video, clipboard, auto-paste, notification behaviour or Settings
-  UI.** No settings are loaded beyond the geometry defaults and the two Today
-  facts (`prayerCity`, zero tasks) needed here.
+  pages beyond General/Appearance.** The other ten Settings pages are honest
+  stubs in the registry with exact page names and a `SETTINGS_PAGES` extension
+  seam for ticket #15. Settings persistence, exact General/Appearance copy and
+  geometry edit intents are implemented; Island-page controls for
+  `islandPosition`/`edgeMargin`/`animationMs` arrive with that page in #15
+  (their intents and persistence already work and are proved by the self-test).
 - **No visual/pixel-parity gate.** The self-test window is hidden and no
   screenshot is compared. Anti-slop/UI findings remain advisory only.
 - **Locale data gap.** `toLocaleDateString('id-ID', {month:'short'})` is
@@ -273,4 +296,5 @@ native/aeolia-shell/
   src/shell.rs               Win32 HWND / DPI / monitor / click / hover timer / escape
   src/host.rs                shared D3D11 + D2D/DW + egui render host + swap-chain resize
   src/golden.rs              Golden Matrix v1 contract, probe, JSON report + negative proofs
+  src/settings.rs            Settings page registry, exact General/Appearance strings, CoreSettings + JSON stores
 ```
