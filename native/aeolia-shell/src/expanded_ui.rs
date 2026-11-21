@@ -7,6 +7,7 @@
 
 use crate::app_state::{FrameSnapshot, InputEvent, Intent};
 use crate::panels::{self, PanelId};
+use crate::settings::{page_stub, SettingIntent, SettingsPage};
 
 pub struct UiResult {
     /// Clicks the user made this frame, in order.
@@ -27,6 +28,13 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
     let raw = raw_input(ctx, snapshot, input);
     let full_output = ctx.run_ui(raw, |ctx| {
         egui::CentralPanel::default().show(ctx, |ui| {
+            if snapshot.settings.open {
+                // The Settings surface is an egui panel inside the same native
+                // process. It renders an immutable snapshot and only emits
+                // intents; AppState remains the sole mutator (ADR-0005).
+                draw_settings(ui, snapshot, &mut intents);
+                return;
+            }
             // Top bar: close control, then the working-tree tab strip.
             ui.horizontal(|ui| {
                 if ui.button("\u{2715}").on_hover_text("Tutup").clicked() {
@@ -41,7 +49,11 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
                     let label = id.tab_label();
                     let button = ui.selectable_label(active, label);
                     if button.clicked() {
-                        intents.push(Intent::SelectTab(*id));
+                        if *id == PanelId::Settings {
+                            intents.push(Intent::Setting(SettingIntent::OpenSettings));
+                        } else {
+                            intents.push(Intent::SelectTab(*id));
+                        }
                     }
                 }
                 ui.separator();
@@ -224,7 +236,7 @@ fn draw_grid(ui: &mut egui::Ui, intents: &mut Vec<Intent>) {
             ui.end_row();
         }
         if ui.button(PanelId::Settings.grid_label()).clicked() {
-            intents.push(Intent::SelectTab(PanelId::Settings));
+            intents.push(Intent::Setting(SettingIntent::OpenSettings));
         }
         ui.end_row();
     });
@@ -236,6 +248,75 @@ fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
         ui.label(&e.active_stub);
         ui.small(format!("source: {}", e.active_tab.token()));
     }
+}
+
+/// Draw the native Settings surface from an immutable snapshot. Every control
+/// emits an intent; nothing here writes canonical state. Content is the exact
+/// working-tree copy for General/Appearance (native content parity, not pixel
+/// parity); the other ten pages are honest stubs with a clear #15 seam.
+fn draw_settings(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let s = &snapshot.settings;
+    ui.horizontal(|ui| {
+        if ui.button("\u{2715}").on_hover_text(s.close_label).clicked() {
+            intents.push(Intent::Setting(SettingIntent::CloseSettings));
+        }
+        ui.heading(s.header);
+    });
+    ui.label(s.search_placeholder);
+    ui.separator();
+
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.strong(s.brand);
+            for entry in &s.pages {
+                let page = SettingsPage::parse(entry.token);
+                let active = s.active_page == page;
+                if ui.selectable_label(active, entry.token).clicked() {
+                    intents.push(Intent::Setting(SettingIntent::SelectPage(page)));
+                }
+                if !entry.implemented {
+                    ui.small("(stub)");
+                }
+            }
+            ui.small(s.footer);
+        });
+        ui.separator();
+        ui.vertical(|ui| {
+            if !s.active_page.implemented() {
+                ui.heading(s.active_page.token());
+                ui.label(page_stub(s.active_page));
+                return;
+            }
+            let content = s.active_page_content();
+            let mut last_section = "";
+            for row in &content.rows {
+                if row.section != last_section {
+                    ui.strong(row.section);
+                    last_section = row.section;
+                }
+                ui.horizontal(|ui| {
+                    if !row.label.is_empty() {
+                        ui.label(&row.label);
+                    }
+                    if !row.description.is_empty() {
+                        ui.small(&row.description);
+                    }
+                    if !row.value.is_empty() {
+                        ui.label(&row.value);
+                    }
+                    // Geometry-critical controls are directly editable; the
+                    // rest expose their working-tree copy and current state.
+                    if let Some(action) = &row.action {
+                        if matches!(row.control, "toggle" | "segment" | "choice") {
+                            if ui.small_button("set").clicked() {
+                                intents.push(Intent::Setting(action.clone()));
+                            }
+                        }
+                    }
+                });
+            }
+        });
+    });
 }
 
 #[cfg(test)]
