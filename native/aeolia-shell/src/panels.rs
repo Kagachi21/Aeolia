@@ -423,6 +423,26 @@ mod tests {
     }
 
     #[test]
+    fn deck_and_calls_remain_reachable_honest_stubs() {
+        assert_eq!(TABS[12], PanelId::Deck);
+        assert_eq!(TABS[13], PanelId::Calls);
+        assert_eq!(PanelId::Deck.tab_label(), "Deck");
+        assert_eq!(PanelId::Calls.tab_label(), "Calls");
+        assert_eq!(PanelId::Deck.grid_label(), "Deck");
+        assert_eq!(PanelId::Calls.grid_label(), "Calls");
+        assert_eq!(PanelId::Deck.native_status(), "STUB");
+        assert_eq!(PanelId::Calls.native_status(), "STUB");
+        assert_eq!(stub_text(PanelId::Deck), "Deck - not implemented in the native build yet.");
+        assert_eq!(stub_text(PanelId::Calls), "Calls - not implemented in the native build yet.");
+        let grid = grid_labels();
+        assert_eq!(grid[12], "Deck");
+        assert_eq!(grid[13], "Calls");
+        // Grid-only: neither stub is pinned to the default tab strip.
+        assert!(!DEFAULT_VISIBLE_TABS.contains(&PanelId::Deck));
+        assert!(!DEFAULT_VISIBLE_TABS.contains(&PanelId::Calls));
+    }
+
+    #[test]
     fn today_strings_are_exact_for_the_fixture() {
         let t = build_today(&fixture(), "Jakarta", 0);
         assert_eq!(t.cal_date, "Sab, 21 November 2026");

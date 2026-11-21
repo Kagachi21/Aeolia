@@ -28,6 +28,7 @@ mod panels;
 mod pill_content;
 mod settings;
 mod shell;
+mod stubs;
 mod utility;
 
 use app_state::{AppState, Intent, IslandMode, OpenSource};
@@ -1388,6 +1389,126 @@ fn self_test_extras(failures: &mut i32) {
     println!("[extras] walk complete: 14 deterministic steps; no live request, file, notice or device event.");
 }
 
+fn expect_stub(ok: bool, message: &str, failures: &mut i32) {
+    if !ok {
+        eprintln!("[stub] FAIL {message}");
+        *failures += 1;
+    }
+}
+
+/// Issue #23: walk both honest stubs deterministically. Kept in its own
+/// function so debug builds do not add large AppState/FrameSnapshot locals to
+/// `self_test`'s stack frame (the render host / D3D11 device needs headroom).
+fn self_test_stubs(failures: &mut i32) {
+    println!("------------------------------------------------------------");
+    println!("[self-test] Honest stubs: Deck and Calls (no phone bridge, device list, calls or speaker test)");
+
+    let grid = panels::grid_labels();
+    expect_stub(
+        grid.get(12) == Some(&"Deck") && grid.get(13) == Some(&"Calls"),
+        "Deck/Calls must stay in the exact working-tree grid order",
+        failures,
+    );
+    expect_stub(
+        panels::TABS.iter().any(|id| *id == PanelId::Deck)
+            && panels::TABS.iter().any(|id| *id == PanelId::Calls),
+        "Deck/Calls must stay in the tab registry",
+        failures,
+    );
+
+    for (index, id) in stubs::STUBS.iter().copied().enumerate() {
+        let mut state = AppState::with_fixture(
+            GeometrySettings::default(),
+            DETERMINISTIC_MONITOR,
+            1.0,
+            vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+        );
+        state.apply(Intent::Open(OpenSource::Click));
+        state.apply(Intent::SelectTab(PanelId::Panels));
+        state.apply(Intent::SelectTab(id));
+        let snapshot = state.snapshot();
+
+        let label = format!("{:02} {}", index + 1, id.token());
+        println!("[stub {}] {}", label, snapshot.state_line());
+        println!("[stub {}] {}", label, snapshot.geometry_line());
+        let s = stubs::strings_for(id);
+        println!(
+            "[stub {}] token={} tab={} grid={} status={} active={} actions={} copy='{}' working_tree='{}' source={}",
+            label, s.token, s.tab_label, s.grid_label, s.native_status, s.active,
+            s.action_count, s.native_copy, s.working_tree_copy, s.source_pointer
+        );
+
+        let expanded = snapshot.expanded.as_ref().expect("stub walked in Expanded Mode");
+        expect_stub(expanded.active_tab == id, "active tab must be the requested stub", failures);
+        expect_stub(
+            expanded.persisted_last_tab == id,
+            "stub persists as lastTab like any other real tab",
+            failures,
+        );
+        expect_stub(
+            expanded.active_status == "STUB",
+            "stub must report STUB, never active",
+            failures,
+        );
+        expect_stub(
+            expanded.active_stub == s.native_copy,
+            "rendered stub copy must be exact",
+            failures,
+        );
+        expect_stub(
+            expanded.visible_tabs.iter().all(|t| !stubs::is_stub(*t)),
+            "Deck/Calls stay grid-only, not pinned to the default tab strip",
+            failures,
+        );
+        expect_stub(
+            s.native_status == "STUB" && !s.active && s.action_count == 0,
+            "stub view must be inactive with no actions",
+            failures,
+        );
+        expect_stub(
+            !s.working_tree_copy.is_empty() && !s.source_pointer.is_empty(),
+            "exact working-tree copy and source pointer must be recorded",
+            failures,
+        );
+
+        // Drawing the stub emits no intents: no fake contact, call, deck,
+        // notification or speaker-test result can reach canonical state.
+        let ctx = egui::Context::default();
+        let result = expanded_ui::draw(&ctx, &snapshot, &[]);
+        expect_stub(
+            result.intents.is_empty(),
+            "stub surface must not fabricate an action or success result",
+            failures,
+        );
+        let unknown = format!("StubAction({})", id.token());
+        expect_stub(
+            Intent::parse(&unknown).is_none(),
+            "unknown stub actions must be rejected, not silently accepted",
+            failures,
+        );
+    }
+    expect_stub(
+        Intent::parse("SpeakerTest").is_none(),
+        "no speaker-test intent may fabricate a test result",
+        failures,
+    );
+
+    let fp = stubs::fingerprint();
+    for line in &fp {
+        println!("[stub fingerprint] {line}");
+    }
+    expect_stub(
+        fp.len() == 3
+            && fp[2].contains("fabricated_success=0")
+            && fp[2].contains("contacts=0")
+            && fp[2].contains("calls=0")
+            && fp[2].contains("speaker_test_results=0"),
+        "stub fingerprint must prove no fabricated success",
+        failures,
+    );
+    println!("[stub] walk complete: 2 deterministic stubs; no fabricated contacts, calls, decks, notices or speaker tests.");
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -2030,9 +2151,10 @@ fn self_test(frames: u32) -> i32 {
     self_test_os_panels(&mut failures);
     self_test_controls(&mut failures);
     self_test_extras(&mut failures);
+    self_test_stubs(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + 14 Extras steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + 14 Extras steps + 2 honest stubs + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
@@ -2049,6 +2171,8 @@ fn self_test(frames: u32) -> i32 {
         println!("[NOTE] Controls: matrix/self-test use fixture adapters; no real RegisterHotKey, keybd_event, GetMonitorBrightness/SetMonitorBrightness or EmptyWorkingSet call is made in the gates. Unsupported monitors report unsupported and failed Clean RAM reports zero freed bytes.");
         println!("[PASS] External extras: exact weather/iCal/download/resume strings and recorded request/parse contracts; success, empty/loading and failure states are honest with no fabricated response, file, notice or device event.");
         println!("[NOTE] Extras: no live Open-Meteo or iCal request, no real Downloads watcher, no OS notification and no device lock event in the gates; notice lines are exact recorded strings, and nondeterministic V8 JSON syntax text becomes the honest native string 'invalid JSON response'.");
+        println!("[PASS] Honest stubs: Deck and Calls stay reachable in the exact grid order with STUB status and exact native copy; both draw zero actions.");
+        println!("[NOTE] Stubs: no phone bridge, deck store, COM audio device list, call state, notification or speaker test tone; no action fabricates success, and unknown stub actions are rejected.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
