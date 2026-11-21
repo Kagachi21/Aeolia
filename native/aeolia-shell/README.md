@@ -354,6 +354,14 @@ named in the failure detail; none mutates a production row.
 - `CreateBitmapFromDxgiSurface` needs `TARGET | CANNOT_DRAW` on this machine
   (the self-test logs which variant worked).
 - Shader resource views need an explicit `D3D11_TEX2D_SRV { MipLevels: 1 }`.
+- **Debug-build stack budget (issue #20).** On MSVC with `debuginfo=2`, a single
+  monolithic `self_test` function held ~90 large `AppState`/`FrameSnapshot`
+  locals and allocated a ~918 KB stack frame, overflowing the default 1 MB
+  stack in `RenderHost::new` / `D3D11CreateDeviceAndSwapChain` before any
+  capture code ran. The fixture-backed OS-panel walk (issues #17-#20) was moved
+  into `self_test_os_panels`, dropping the frame to ~320 KB. `--self-test` now
+  exits 0 with only `RUSTFLAGS="-C link-arg=/DEBUG:NONE"`; no `/STACK` linker
+  flag or larger thread stack is required.
 
 ## Layout
 
