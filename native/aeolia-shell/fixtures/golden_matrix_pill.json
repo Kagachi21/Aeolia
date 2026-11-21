@@ -98,6 +98,231 @@
         "physical_rect": { "x": 783, "y": 5, "width": 141, "height": 34 }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "EXP-OPEN-001",
+      "panel": "Expanded/TabStrip",
+      "source_pointer": "src/renderer/renderer.ts:178-191,1017-1023; src/main/island.ts:103-109; src/main/settings.ts:119-126",
+      "trigger": "fixed 2026-11-21 09:41; Pill click opens Expanded Mode; default 1920x1080 @ 100% DPI; measured Web stub content 54 px + tab strip 28 + padding 10 = 92",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "active_tab": "web",
+        "persisted_last_tab": "web",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED"],
+        "panel_status": "STUB",
+        "tab_strip_labels": ["Web", "Notifikasi", "Shelf", "Clipboard", "Music", "Today", "Controls", "Semua panel", "Settings"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Tab-strip labels are the icon-only buttons' aria-label (index.html:127-186); the grid uses capitalized tokens (renderer.ts:1269). Visible order comes from settings.ts:127-130 plus pinned controls at index.html:179-185. Documented choice: aria-label is the strip oracle; grid_label is asserted separately in EXP-PANELS-005."
+      }
+    },
+    {
+      "id": "EXP-CLOSE-002",
+      "panel": "Expanded/Close",
+      "source_pointer": "src/main/island.ts:164-190; src/main/main.ts:206-215,461-468; src/renderer/renderer.ts:1017-1023",
+      "trigger": "fixed clock; Pill click opens, close/Escape/outside click returns to Pill; persisted lastTab survives the return",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "Close"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "persisted_last_tab": "web",
+        "egui_sequence": ["MOUNTED", "SKIPPED"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "EXP-EGUI-003",
+      "panel": "Expanded/egui-gating",
+      "source_pointer": "docs/adr/0007-clickthrough-and-geometry-oracle.md; ADR-0005 frame order; src/main/main.ts:356-368",
+      "trigger": "fixed clock; sequence Open(click) -> Close -> Open(hover-timer) proves egui is fed input/drawn only while Expanded; Pill always SKIPPED",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "Close", "Open(hover)"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "open_source": "hover-timer",
+        "egui_sequence": ["MOUNTED", "SKIPPED", "MOUNTED"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "EXP-TAB-004",
+      "panel": "Expanded/Today",
+      "source_pointer": "src/renderer/renderer.ts:1017-1023,897-974; src/renderer/index.html:129-140",
+      "trigger": "fixed clock; tab strip click switches to Today; measured Today content 6*16 calendar + 6*18 text + 28 tab strip + 10 padding = 242",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(today)"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "active_tab": "today",
+        "persisted_last_tab": "today",
+        "panel_status": "IMPLEMENTED",
+        "egui_sequence": ["MOUNTED", "MOUNTED"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "EXP-PANELS-005",
+      "panel": "Expanded/All-panels",
+      "source_pointer": "src/renderer/renderer.ts:1260-1299 (renderPanels); src/renderer/index.html:127-186",
+      "trigger": "fixed clock; grid tile switches to All-panels and lists every registered panel; pinned grid is not persisted as lastTab",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(panels)"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 182 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 182 },
+        "active_tab": "panels",
+        "persisted_last_tab": "web",
+        "panel_status": "IMPLEMENTED",
+        "grid_labels": ["Web", "Notifications", "Shelf", "Clipboard", "Music", "Today", "Sholat", "Timer", "Reminders", "Water", "Capture", "Controls", "Deck", "Calls", "Settings"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "EXP-RESTORE-006",
+      "panel": "Expanded/lastTab-restore",
+      "source_pointer": "src/main/store.ts:35,127; src/renderer/renderer.ts:1017-1023,1349; src/settings/settings.ts:135 (openAction 'Last tab')",
+      "trigger": "fixed clock; Today selected, Expanded closed, then reopened; lastTab restored to Today",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(today)", "Close", "Open"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "active_tab": "today",
+        "persisted_last_tab": "today",
+        "open_source": "click",
+        "egui_sequence": ["MOUNTED", "MOUNTED", "SKIPPED", "MOUNTED"]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
+    },
+    {
+      "id": "TODAY-STRINGS-007",
+      "panel": "Expanded/Today-strings",
+      "source_pointer": "src/renderer/index.html:280-305; src/renderer/panels.ts:5-89,780-810; src/renderer/renderer.ts:1301-1319; src/main/settings.ts:182,184",
+      "trigger": "fixed 2026-11-21 09:41; Today panel; no tasks; weatherEnabled=false and calendarIcalUrl='' so weather/next event are honestly empty; national fixed holidays only",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(today)"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "active_tab": "today",
+        "today_strings": {
+          "cal_date": "Sab, 21 November 2026",
+          "cal_city": "● Jakarta",
+          "cal_month": "November 2026",
+          "week_header": "Mon Tue Wed Thu Fri Sat Sun",
+          "holiday_agenda": "Tidak ada acara. Libur Natal - Jum, 25 Des (34 hari lagi) Hari libur keagamaan mengikuti kalender resmi.",
+          "task_count": "0 tugas",
+          "tasks_empty": "No tasks yet",
+          "weather": "",
+          "next_event": ""
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json"
+    },
+    {
+      "id": "EXP-STUB-008",
+      "panel": "Expanded/honest-stubs",
+      "source_pointer": "docs/adr/0002-native-content-parity.md; docs/adr/0004-native-content-parity-evidence.md; issue #13 AC 6",
+      "trigger": "fixed clock; unimplemented Web panel selected from the All-panels grid; stub copy must not pretend the panel works",
+      "fixture": {
+        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "dpi_scale": 1.0,
+        "interaction": { "intents": ["Open", "SelectTab(panels)", "SelectTab(web)"] }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "active_tab": "web",
+        "persisted_last_tab": "web",
+        "panel_status": "STUB",
+        "stub_text": "Web - not implemented in the native build yet."
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json"
     }
   ]
 }

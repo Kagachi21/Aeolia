@@ -1,16 +1,20 @@
-//! Win32 shell adapter for the native Pill (issue #11, ADR-0005).
+//! Win32 shell adapter for the native island (issues #11/#12/#13, ADR-0005).
 //!
-//! Owns the HWND, message loop support, DPI awareness, monitor/DPI queries,
-//! topmost z-order, and per-mode click-through style. All geometry decisions
-//! are made by the pure `geometry` module; this module only applies them.
+//! Owns the HWND, message-loop support, DPI awareness, monitor/DPI queries,
+//! topmost z-order, per-mode click-through style, and the real interaction
+//! entry points: Pill click, hover timer, Expanded escape/mouse-leave close.
+//! All geometry decisions are made by the pure `geometry` module; this module
+//! only applies them.
 //!
 //! Working-tree contract (ADR-0007): click-through is gated on the `mini`
-//! state, which is out of scope for ticket #11. Pill and Expanded keep mouse
-//! events, so their ex-style has WS_EX_LAYERED but no WS_EX_TRANSPARENT.
+//! state, which is out of scope here. Pill and Expanded keep mouse events, so
+//! their ex-style has WS_EX_LAYERED but no WS_EX_TRANSPARENT.
 
-use crate::app_state::IslandMode;
+use crate::app_state::{InputEvent, IslandMode};
 use crate::geometry::{logical_to_physical, PhysicalRect};
 use std::mem;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 use windows::core::{w, Result};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
@@ -19,14 +23,56 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{
     GetDpiForWindow, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW,
-    PostQuitMessage, RegisterClassW, SetWindowLongPtrW, SetWindowPos, ShowWindow, CW_USEDEFAULT,
-    CS_HREDRAW, CS_VREDRAW, GWL_EXSTYLE, GWL_STYLE, HWND_TOPMOST, SW_HIDE, SW_SHOW,
-    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, WM_CLOSE, WM_DESTROY, WNDCLASSW,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
-    WS_THICKFRAME,
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT, VK_ESCAPE,
 };
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GetClientRect, GetWindowLongPtrW, KillTimer,
+    PostMessageW, PostQuitMessage, RegisterClassW, SetTimer, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, CW_USEDEFAULT, CS_HREDRAW, CS_VREDRAW, GWL_EXSTYLE, GWL_STYLE,
+    HWND_TOPMOST, SW_HIDE, SW_SHOW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    WM_APP, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_TIMER,
+    WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_POPUP, WS_THICKFRAME,
+};
+
+/// Custom messages posted from `wnd_proc` and consumed by the message loop in
+/// `main.rs`, which is the only place allowed to call `AppState::apply`.
+pub const WM_APP_OPEN_CLICK: u32 = WM_APP + 1;
+pub const WM_APP_HOVER_OPEN: u32 = WM_APP + 2;
+pub const WM_APP_CLOSE: u32 = WM_APP + 3;
+
+/// `openDelayMs` default from `src/settings/settings.ts:746` (150 ms).
+const OPEN_DELAY_MS: u32 = 150;
+const HOVER_TIMER_ID: u32 = 2;
+
+static MODE: AtomicU8 = AtomicU8::new(0); // 0 = Pill, 1 = Expanded
+static INPUT_EVENTS: Mutex<Vec<InputEvent>> = Mutex::new(Vec::new());
+
+/// Keep the window proc's view of the mode in sync with canonical AppState.
+pub fn set_mode(mode: IslandMode) {
+    MODE.store(if mode == IslandMode::Expanded { 1 } else { 0 }, Ordering::SeqCst);
+}
+
+pub fn current_mode() -> IslandMode {
+    if MODE.load(Ordering::SeqCst) == 1 {
+        IslandMode::Expanded
+    } else {
+        IslandMode::Pill
+    }
+}
+
+pub fn queue_input(event: InputEvent) {
+    if let Ok(mut events) = INPUT_EVENTS.lock() {
+        events.push(event);
+    }
+}
+
+/// Drain queued Win32 → egui input. Only called on Expanded frames.
+pub fn drain_input() -> Vec<InputEvent> {
+    INPUT_EVENTS.lock().map(|mut e| std::mem::take(&mut *e)).unwrap_or_default()
+}
 
 /// Base style for every island state: layered, topmost, no-activate, toolwindow.
 /// Neither Pill nor Expanded is click-through (ADR-0007), so WS_EX_TRANSPARENT
@@ -54,6 +100,19 @@ pub fn set_dpi_awareness() {
     }
 }
 
+fn client_point(lparam: LPARAM) -> (f32, f32) {
+    let bits = lparam.0 as u64;
+    let x = ((bits & 0xffff) as i16) as f32;
+    let y = (((bits >> 16) & 0xffff) as i16) as f32;
+    (x, y)
+}
+
+fn post(hwnd: HWND, message: u32) {
+    unsafe {
+        let _ = PostMessageW(Some(hwnd), message, WPARAM(0), LPARAM(0));
+    }
+}
+
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_CLOSE => {
@@ -63,6 +122,59 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         WM_DESTROY => {
             PostQuitMessage(0);
             LRESULT(0)
+        }
+        WM_LBUTTONDOWN => {
+            let (x, y) = client_point(lparam);
+            queue_input(InputEvent::PointerButton { pressed: true, x, y });
+            // The Pill body is the click-to-open target (working-tree
+            // renderer.ts:178-191). Expanded clicks go to egui widgets.
+            if current_mode() == IslandMode::Pill {
+                post(hwnd, WM_APP_OPEN_CLICK);
+            }
+            LRESULT(0)
+        }
+        WM_LBUTTONUP => {
+            let (x, y) = client_point(lparam);
+            queue_input(InputEvent::PointerButton { pressed: false, x, y });
+            LRESULT(0)
+        }
+        WM_MOUSEMOVE => {
+            let (x, y) = client_point(lparam);
+            queue_input(InputEvent::PointerMoved { x, y });
+            if current_mode() == IslandMode::Pill {
+                // A passing cursor never opens: every move restarts the wait.
+                let _ = KillTimer(Some(hwnd), HOVER_TIMER_ID as usize);
+                let _ = SetTimer(Some(hwnd), HOVER_TIMER_ID as usize, OPEN_DELAY_MS, None);
+            }
+            let mut track = TRACKMOUSEEVENT {
+                cbSize: mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                dwFlags: TME_LEAVE,
+                hwndTrack: hwnd,
+                dwHoverTime: 0,
+            };
+            let _ = TrackMouseEvent(&mut track);
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
+        WM_MOUSELEAVE => {
+            // "Outside click / hover leave" close path for Expanded Mode.
+            if current_mode() == IslandMode::Expanded {
+                post(hwnd, WM_APP_CLOSE);
+            }
+            LRESULT(0)
+        }
+        WM_TIMER if wparam.0 == HOVER_TIMER_ID as usize => {
+            let _ = KillTimer(Some(hwnd), HOVER_TIMER_ID as usize);
+            if current_mode() == IslandMode::Pill {
+                post(hwnd, WM_APP_HOVER_OPEN);
+            }
+            LRESULT(0)
+        }
+        WM_KEYDOWN if wparam.0 == VK_ESCAPE.0 as usize => {
+            if current_mode() == IslandMode::Expanded {
+                queue_input(InputEvent::KeyEscape);
+                post(hwnd, WM_APP_CLOSE);
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
         }
         _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
@@ -198,7 +310,9 @@ pub struct WindowReport {
     pub topmost: bool,
     pub no_activate: bool,
     pub tool_window: bool,
+    #[allow(dead_code)]
     pub monitor: crate::geometry::MonitorRect,
+    #[allow(dead_code)]
     pub dpi_scale: f64,
 }
 

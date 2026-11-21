@@ -11,7 +11,8 @@
 //!   * shader resource views need an explicit D3D11_TEX2D_SRV { MipLevels: 1 };
 //!   * fxc DXBC (not dxc DXIL) is required for D3D11 shader creation.
 
-use crate::app_state::FrameSnapshot;
+use crate::app_state::{FrameSnapshot, InputEvent, Intent};
+use crate::expanded_ui;
 use crate::geometry::PhysicalRect;
 use std::mem;
 use windows::core::{w, Interface, Result};
@@ -50,8 +51,8 @@ use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_MODE_SCANLINE_ORDER_UNSPECIFIED, DXGI_RATIONAL, DXGI_SAMPLE_DESC,
 };
 use windows::Win32::Graphics::Dxgi::{
-    IDXGIDevice, IDXGISurface, IDXGISwapChain, DXGI_SWAP_CHAIN_DESC, DXGI_SWAP_EFFECT_DISCARD,
-    DXGI_USAGE_RENDER_TARGET_OUTPUT,
+    IDXGIDevice, IDXGISurface, IDXGISwapChain, DXGI_SWAP_CHAIN_FLAG, DXGI_SWAP_CHAIN_DESC,
+    DXGI_SWAP_EFFECT_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT,
 };
 
 /// Mirrors `cbuffer GlassConstants : register(b0)` in GlassGPU.hlsl.
@@ -89,7 +90,9 @@ pub struct InitReport {
 pub struct FrameReport {
     pub frame: u32,
     pub state_line: String,
+    #[allow(dead_code)]
     pub clock_text: String,
+    #[allow(dead_code)]
     pub date_text: String,
     pub glass_draw: &'static str,
     pub d2d_draw: &'static str,
@@ -104,9 +107,9 @@ pub struct RenderHost {
     device: ID3D11Device,
     context: ID3D11DeviceContext,
     swapchain: IDXGISwapChain,
-    rtv: ID3D11RenderTargetView,
+    rtv: Option<ID3D11RenderTargetView>,
     d2d_context: ID2D1DeviceContext,
-    d2d_bitmap: ID2D1Bitmap1,
+    d2d_bitmap: Option<ID2D1Bitmap1>,
     clock_format: IDWriteTextFormat,
     date_format: IDWriteTextFormat,
     text_brush: windows::Win32::Graphics::Direct2D::ID2D1SolidColorBrush,
@@ -208,7 +211,6 @@ impl RenderHost {
             let back_buffer: ID3D11Texture2D = swapchain.GetBuffer(0)?;
             let mut rtv_opt = None;
             device.CreateRenderTargetView(&back_buffer, None, Some(&mut rtv_opt))?;
-            let rtv = rtv_opt.unwrap();
 
             println!("[host] step: D2D factory/device/context from the same IDXGIDevice");
             let dxgi_device: IDXGIDevice = device.cast()?;
@@ -219,45 +221,7 @@ impl RenderHost {
                 d2d_device.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
             println!("[host] step: CreateBitmapFromDxgiSurface (shared back buffer)");
             let surface: IDXGISurface = back_buffer.cast()?;
-            let variants: [(&str, D2D1_ALPHA_MODE, D2D1_BITMAP_OPTIONS); 4] = [
-                ("premultiplied+TARGET", D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BITMAP_OPTIONS_TARGET),
-                ("ignore+TARGET", D2D1_ALPHA_MODE_IGNORE, D2D1_BITMAP_OPTIONS_TARGET),
-                (
-                    "premultiplied+TARGET|CANNOT_DRAW",
-                    D2D1_ALPHA_MODE_PREMULTIPLIED,
-                    D2D1_BITMAP_OPTIONS(
-                        D2D1_BITMAP_OPTIONS_TARGET.0 | D2D1_BITMAP_OPTIONS_CANNOT_DRAW.0,
-                    ),
-                ),
-                ("default properties (None)", D2D1_ALPHA_MODE_IGNORE, D2D1_BITMAP_OPTIONS(0)),
-            ];
-            let mut d2d_bitmap_opt = None;
-            for (label, alpha, options) in variants {
-                let props = D2D1_BITMAP_PROPERTIES1 {
-                    pixelFormat: D2D1_PIXEL_FORMAT {
-                        format: DXGI_FORMAT_B8G8R8A8_UNORM,
-                        alphaMode: alpha,
-                    },
-                    dpiX: 96.0,
-                    dpiY: 96.0,
-                    bitmapOptions: options,
-                    colorContext: mem::zeroed(),
-                };
-                match d2d_context.CreateBitmapFromDxgiSurface(&surface, Some(&props)) {
-                    Ok(b) => {
-                        println!("[host] D2D bitmap variant OK: {label}");
-                        d2d_bitmap_opt = Some(b);
-                        break;
-                    }
-                    Err(e) => println!("[host] D2D bitmap variant '{label}' failed: {e}"),
-                }
-            }
-            let d2d_bitmap = d2d_bitmap_opt.ok_or_else(|| {
-                windows::core::Error::new(
-                    windows::Win32::Foundation::E_FAIL,
-                    "all CreateBitmapFromDxgiSurface variants failed",
-                )
-            })?;
+            let d2d_bitmap = Self::bitmap_from_surface(&d2d_context, &surface)?;
 
             println!("[host] step: DirectWrite factory + clock/date text formats");
             egui_ctx.set_pixels_per_point(1.0);
@@ -389,9 +353,9 @@ impl RenderHost {
                     device,
                     context,
                     swapchain,
-                    rtv,
+                    rtv: rtv_opt,
                     d2d_context,
-                    d2d_bitmap,
+                    d2d_bitmap: Some(d2d_bitmap),
                     clock_format,
                     date_format,
                     text_brush,
@@ -412,6 +376,94 @@ impl RenderHost {
                 report,
             ))
         }
+    }
+
+    /// Re-create the D2D target bitmap from a swap-chain surface. The variant
+    /// ordering matters on this machine (see README environment findings).
+    fn bitmap_from_surface(
+        context: &ID2D1DeviceContext,
+        surface: &IDXGISurface,
+    ) -> Result<ID2D1Bitmap1> {
+        unsafe {
+        let variants: [(&str, D2D1_ALPHA_MODE, D2D1_BITMAP_OPTIONS); 4] = [
+            ("premultiplied+TARGET", D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BITMAP_OPTIONS_TARGET),
+            ("ignore+TARGET", D2D1_ALPHA_MODE_IGNORE, D2D1_BITMAP_OPTIONS_TARGET),
+            (
+                "premultiplied+TARGET|CANNOT_DRAW",
+                D2D1_ALPHA_MODE_PREMULTIPLIED,
+                D2D1_BITMAP_OPTIONS(
+                    D2D1_BITMAP_OPTIONS_TARGET.0 | D2D1_BITMAP_OPTIONS_CANNOT_DRAW.0,
+                ),
+            ),
+            ("default properties (None)", D2D1_ALPHA_MODE_IGNORE, D2D1_BITMAP_OPTIONS(0)),
+        ];
+        for (label, alpha, options) in variants {
+            let props = D2D1_BITMAP_PROPERTIES1 {
+                pixelFormat: D2D1_PIXEL_FORMAT {
+                    format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                    alphaMode: alpha,
+                },
+                dpiX: 96.0,
+                dpiY: 96.0,
+                bitmapOptions: options,
+                colorContext: mem::zeroed(),
+            };
+            match context.CreateBitmapFromDxgiSurface(surface, Some(&props)) {
+                Ok(b) => {
+                    println!("[host] D2D bitmap variant OK: {label}");
+                    return Ok(b);
+                }
+                Err(e) => println!("[host] D2D bitmap variant '{label}' failed: {e}"),
+            }
+        }
+        Err(windows::core::Error::new(
+            windows::Win32::Foundation::E_FAIL,
+            "all CreateBitmapFromDxgiSurface variants failed",
+        ))
+        }
+    }
+
+    /// Resize the shared swap chain when the island changes between the 150x36
+    /// Pill and the measured Expanded card. All references to the old back
+    /// buffer are released first, as DXGI requires for `ResizeBuffers`.
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
+        if width == self.width && height == self.height {
+            return Ok(());
+        }
+        unsafe {
+            let _ = self.rtv.take();
+            let _ = self.d2d_bitmap.take();
+            self.d2d_context.SetTarget(None);
+            self.swapchain.ResizeBuffers(
+                0,
+                width,
+                height,
+                DXGI_FORMAT_B8G8R8A8_UNORM,
+                DXGI_SWAP_CHAIN_FLAG(0),
+            )?;
+            let back_buffer: ID3D11Texture2D = self.swapchain.GetBuffer(0)?;
+            let mut rtv = None;
+            self.device.CreateRenderTargetView(&back_buffer, None, Some(&mut rtv))?;
+            self.rtv = rtv;
+            let surface: IDXGISurface = back_buffer.cast()?;
+            self.d2d_bitmap = Some(Self::bitmap_from_surface(&self.d2d_context, &surface)?);
+            if self.shader_status == "COMPILED" {
+                Self::create_constant_buffer(
+                    &self.device,
+                    &glass_constants(width as f32, height as f32),
+                    &mut self.glass_cb,
+                )?;
+                Self::create_constant_buffer(
+                    &self.device,
+                    &legacy_params(width as f32, height as f32),
+                    &mut self.legacy_cb,
+                )?;
+            }
+            self.width = width;
+            self.height = height;
+            println!("[host] swap chain resized to {}x{} (measured card geometry)", width, height);
+        }
+        Ok(())
     }
 
     unsafe fn create_constant_buffer<T: Copy>(
@@ -489,16 +541,22 @@ impl RenderHost {
         ))
     }
 
-    /// Render one immutable frame snapshot. The host never owns canonical state.
-    pub fn render_frame(&mut self, snapshot: &FrameSnapshot) -> Result<FrameReport> {
+    /// Render one immutable frame snapshot. The host never owns canonical
+    /// state; Expanded Mode intents are returned for `AppState::apply`.
+    pub fn render_frame(
+        &mut self,
+        snapshot: &FrameSnapshot,
+        events: &[InputEvent],
+    ) -> Result<(FrameReport, Vec<Intent>)> {
         let state_line = snapshot.state_line();
         unsafe {
             // 1. Bind shared back-buffer RTV and clear once, before glass.
+            let rtv = self.rtv.as_ref().unwrap().clone();
             self.context.OMSetRenderTargets(
-                Some(&[Some(self.rtv.clone())]),
+                Some(&[Some(rtv.clone())]),
                 None::<&ID3D11DepthStencilView>,
             );
-            self.context.ClearRenderTargetView(&self.rtv, &[0.03, 0.04, 0.07, 1.0]);
+            self.context.ClearRenderTargetView(&rtv, &[0.03, 0.04, 0.07, 1.0]);
 
             // 2. HLSL glass pass on the shared device.
             let glass_draw = if self.shader_status == "COMPILED" {
@@ -540,7 +598,7 @@ impl RenderHost {
 
             // 3. Direct2D / DirectWrite: exact clock + date strings from the
             //    immutable snapshot. No Clear after glass.
-            self.d2d_context.SetTarget(&self.d2d_bitmap);
+            self.d2d_context.SetTarget(self.d2d_bitmap.as_ref().unwrap());
             self.d2d_context.BeginDraw();
             let clock_rect = D2D_RECT_F {
                 left: 6.0,
@@ -576,36 +634,23 @@ impl RenderHost {
             self.d2d_context.SetTarget(None);
             let d2d_draw = "DRAWN";
 
-            // 4. egui: initialized on the shared device, but drawn ONLY in
-            //    Expanded Mode (ticket #03). Pill neither feeds input nor
-            //    renders egui. This ticket only produces Pill frames.
-            let egui_draw = if snapshot.mode.egui_input() {
-                let input = egui::RawInput {
-                    screen_rect: Some(egui::Rect::from_min_size(
-                        egui::pos2(0.0, 0.0),
-                        egui::vec2(self.width as f32, self.height as f32),
-                    )),
-                    focused: true,
-                    ..Default::default()
-                };
-                let full_output = self.egui_ctx.run_ui(input, |ctx| {
-                    egui::Window::new("Expanded Mode - egui")
-                        .fixed_pos(egui::pos2(16.0, 56.0))
-                        .show(ctx, |ui| {
-                            ui.label("egui mounted on the shared D3D11 device");
-                        });
-                });
+            // 4. egui: initialized on the shared device, but fed input and
+            //    drawn ONLY in Expanded Mode (ADR-0005). Pill neither feeds
+            //    input nor renders egui. The UI reports intents back; it never
+            //    writes canonical state.
+            let (egui_draw, intents) = if snapshot.mode.egui_input() {
+                let ui = expanded_ui::draw(&self.egui_ctx, snapshot, events);
                 let (renderer_output, _platform_output, _viewports) =
-                    egui_directx11::split_output(full_output);
+                    egui_directx11::split_output(ui.full_output);
                 self.egui_renderer.render(
                     &self.context,
-                    &self.rtv,
+                    &rtv,
                     &self.egui_ctx,
                     renderer_output,
                 )?;
-                "MOUNTED"
+                ("MOUNTED", ui.intents)
             } else {
-                "SKIPPED (egui only in Expanded Mode)"
+                ("SKIPPED (egui only in Expanded Mode)", Vec::new())
             };
 
             // 5. Present on the same swap chain.
@@ -614,7 +659,7 @@ impl RenderHost {
                 .Present(0, windows::Win32::Graphics::Dxgi::DXGI_PRESENT(0))
                 .0;
 
-            Ok(FrameReport {
+            Ok((FrameReport {
                 frame: snapshot.frame,
                 state_line,
                 clock_text: snapshot.clock_text.clone(),
@@ -623,7 +668,7 @@ impl RenderHost {
                 d2d_draw,
                 egui_draw,
                 present_hr,
-            })
+            }, intents))
         }
     }
 

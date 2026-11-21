@@ -19,6 +19,15 @@ pub const PILL_LOGICAL_WIDTH: i64 = 150;
 /// (`src/main/main.ts:107-109`, `thinFrame.ts:26-31`) so the Windows 39 px
 /// SM_CYMINTRACK clamp does not apply; there is no universal 39 px floor.
 pub const PILL_LOGICAL_HEIGHT: i64 = 36;
+/// Working-tree `cardWidth` default (`src/main/settings.ts:126`).
+pub const CARD_LOGICAL_WIDTH: i64 = 360;
+/// `measureCard()` adds the tab strip, measured content and 10 px padding
+/// (`src/renderer/renderer.ts:1007`).
+pub const TAB_STRIP_LOGICAL_HEIGHT: i64 = 28;
+pub const CARD_PADDING: i64 = 10;
+/// `setOpenHeight()` clamp (`src/main/island.ts:103-109`).
+pub const CARD_MIN_HEIGHT: i64 = 72;
+pub const CARD_MAX_HEIGHT: i64 = 420;
 const AUTO_BASELINE_PX: i64 = 1920;
 const SCALE_MIN: i64 = 75;
 const SCALE_MAX: i64 = 130;
@@ -165,7 +174,32 @@ pub fn pill_bounds(settings: &GeometrySettings, monitor: MonitorRect) -> Logical
     let scale_pct = effective_scale_pct(&settings, monitor.width);
     let width = scaled(PILL_LOGICAL_WIDTH, scale_pct);
     let height = scaled(PILL_LOGICAL_HEIGHT, scale_pct);
+    anchor_bounds(&settings, monitor, width, height)
+}
 
+/// Expanded Mode rectangle. The height is measured from the active panel's
+/// content, plus the tab strip and padding, then clamped to 72..=420 exactly
+/// like `setOpenHeight()` (`src/main/island.ts:103-109`). Width comes from
+/// `cardWidth`. Anchoring, scale, drag offset and the monitor clamp are the
+/// same pure rules as the Pill (ADR-0007), so no giant hardcoded window is
+/// possible.
+pub fn expanded_bounds(
+    settings: &GeometrySettings,
+    monitor: MonitorRect,
+    measured_content_height: i64,
+) -> LogicalRect {
+    let settings = settings.clamped();
+    let scale_pct = effective_scale_pct(&settings, monitor.width);
+    let logical_height = (TAB_STRIP_LOGICAL_HEIGHT + measured_content_height + CARD_PADDING)
+        .clamp(CARD_MIN_HEIGHT, CARD_MAX_HEIGHT);
+    let width = scaled(CARD_LOGICAL_WIDTH, scale_pct);
+    let height = scaled(logical_height, scale_pct);
+    anchor_bounds(&settings, monitor, width, height)
+}
+
+/// Shared anchor + drag + monitor clamp for already-scaled sizes. Both Pill
+/// and Expanded use it so their placement rules cannot drift apart.
+fn anchor_bounds(settings: &GeometrySettings, monitor: MonitorRect, width: u32, height: u32) -> LogicalRect {
     let margin = settings.edge_margin.max(0) as i32;
     // Tauri geometry.rs uses integer division for the centre anchor.
     let mut x = monitor.x + (monitor.width - width as i32) / 2;
@@ -293,5 +327,42 @@ mod tests {
     #[test]
     fn clamp_physical_preserves_signed_monitor_origins() {
         assert_eq!(clamp_physical(10_000, -10, (150, 36), (-1920, 0, 1920, 1080)), (-150, 0));
+    }
+
+    #[test]
+    fn expanded_card_is_measured_clamped_and_anchored_like_the_pill() {
+        let rect = expanded_bounds(&GeometrySettings::default(), PRIMARY, 204);
+        assert_eq!(rect, LogicalRect { x: 780, y: 4, width: 360, height: 242 });
+        let stub = expanded_bounds(&GeometrySettings::default(), PRIMARY, 54);
+        assert_eq!(stub.height, 92);
+    }
+
+    #[test]
+    fn expanded_height_is_clamped_to_working_tree_limits() {
+        let tiny = expanded_bounds(&GeometrySettings::default(), PRIMARY, -500);
+        assert_eq!(tiny.height, 72);
+        let huge = expanded_bounds(&GeometrySettings::default(), PRIMARY, 5000);
+        assert_eq!(huge.height, 420);
+    }
+
+    #[test]
+    fn expanded_respects_scale_and_monitor_clamp() {
+        let scaled_rect = expanded_bounds(
+            &GeometrySettings { scale: IslandScale::Fixed(130), ..GeometrySettings::default() },
+            PRIMARY,
+            204,
+        );
+        assert_eq!(scaled_rect.width, 468);
+        assert_eq!(scaled_rect.height, 315);
+        assert_eq!(scaled_rect.x, (1920 - 468) / 2);
+
+        let monitor = MonitorRect { x: -1920, y: 0, width: 1920, height: 1080 };
+        let clamped = expanded_bounds(
+            &GeometrySettings { offset_x: 10_000, offset_y: -10_000, ..GeometrySettings::default() },
+            monitor,
+            204,
+        );
+        assert_eq!(clamped.x, monitor.x + monitor.width - clamped.width as i32);
+        assert_eq!(clamped.y, monitor.y);
     }
 }

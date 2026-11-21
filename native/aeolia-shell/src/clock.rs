@@ -38,23 +38,28 @@ pub fn now() -> ClockSnapshot {
     }
 }
 
+/// Indonesian CLDR short month names (`src/renderer/renderer.ts:305-312` and
+/// `src/renderer/panels.ts:7-9`). Index 0 == January.
+pub const MONTHS_SHORT_ID: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+/// Full Indonesian month names from `src/renderer/panels.ts:5-6` (Today panel).
+pub const MONTHS_ID: [&str; 12] = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+/// Indonesian short weekday names from `src/renderer/panels.ts:10`, indexed by
+/// JS `getDay()` (Sunday == 0).
+pub const DAYS_SHORT_ID: [&str; 7] = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+
 /// Reproduces `toLocaleDateString('id-ID', { month: 'short' })`.
 pub fn indonesian_short_month(month: u32) -> &'static str {
-    match month {
-        1 => "Jan",
-        2 => "Feb",
-        3 => "Mar",
-        4 => "Apr",
-        5 => "Mei",
-        6 => "Jun",
-        7 => "Jul",
-        8 => "Agu",
-        9 => "Sep",
-        10 => "Okt",
-        11 => "Nov",
-        12 => "Des",
-        _ => "???",
-    }
+    MONTHS_SHORT_ID
+        .get(month.wrapping_sub(1) as usize)
+        .copied()
+        .unwrap_or("???")
 }
 
 /// `HH:MM` with 24-hour, zero-padded fields (`pad` in renderer.ts:247).
