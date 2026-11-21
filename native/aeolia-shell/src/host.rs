@@ -84,6 +84,11 @@ pub struct InitReport {
     pub d2d_context: usize,
     pub dwrite_factory: usize,
     pub glass_shader: &'static str,
+    /// True when the D3D11 glass texture was seeded from a real live desktop
+    /// sample (issue #20). Never an assumption: GDI denial is reported as-is.
+    pub glass_live: bool,
+    /// Honest provenance of the glass texture pixels.
+    pub glass_note: String,
     pub egui_renderer: bool,
 }
 
@@ -118,6 +123,9 @@ pub struct RenderHost {
     glass_vs: Option<ID3D11VertexShader>,
     glass_ps: Option<ID3D11PixelShader>,
     glass_sampler: Option<ID3D11SamplerState>,
+    /// Kept alive so the glass texture can be refreshed with new desktop bytes
+    /// without recreating the shader resource view (issue #20).
+    glass_texture: Option<ID3D11Texture2D>,
     glass_srv: Option<ID3D11ShaderResourceView>,
     glass_cb: Option<ID3D11Buffer>,
     legacy_cb: Option<ID3D11Buffer>,
@@ -198,8 +206,53 @@ fn legacy_params(width: f32, height: f32) -> LegacyParams {
     p
 }
 
+/// Nearest-neighbour resample of raw RGBA desktop bytes into the fixed 64x64
+/// glass texture. No base64 string and no HLSL change is involved; the shader
+/// keeps sampling the same `ID3D11ShaderResourceView`.
+fn resample_rgba(pixels: &[u8], src_w: i32, src_h: i32, dst_w: u32, dst_h: u32) -> Vec<u8> {
+    let (sw, sh) = (src_w.max(1) as usize, src_h.max(1) as usize);
+    if pixels.len() < sw * sh * 4 {
+        return vec![0u8; dst_w as usize * dst_h as usize * 4];
+    }
+    let mut out = vec![0u8; dst_w as usize * dst_h as usize * 4];
+    for y in 0..dst_h as usize {
+        let sy = (y * sh / dst_h as usize).min(sh - 1);
+        for x in 0..dst_w as usize {
+            let sx = (x * sw / dst_w as usize).min(sw - 1);
+            let src = (sy * sw + sx) * 4;
+            let dst = (y * dst_w as usize + x) * 4;
+            out[dst..dst + 4].copy_from_slice(&pixels[src..src + 4]);
+        }
+    }
+    out
+}
+
+/// Deterministic procedural fallback used in `--self-test` or when the live
+/// GDI adapter is denied. It is reported honestly as NOT live.
+fn procedural_glass_pixels(w: u32, h: u32) -> Vec<u8> {
+    let mut pixels = vec![0u8; (w * h * 4) as usize];
+    for y in 0..h {
+        for x in 0..w {
+            let i = ((y * w + x) * 4) as usize;
+            pixels[i] = (x * 4) as u8;
+            pixels[i + 1] = (y * 4) as u8;
+            pixels[i + 2] = 200;
+            pixels[i + 3] = 255;
+        }
+    }
+    pixels
+}
+
 impl RenderHost {
-    pub fn new(hwnd: HWND, rect: PhysicalRect, egui_ctx: egui::Context) -> Result<(Self, InitReport)> {
+    /// `sample_desktop` is false for `--self-test` (no live OS pixels) and
+    /// true for the interactive shell. The glass sampler can only claim a
+    /// live desktop feed in the latter case.
+    pub fn new(
+        hwnd: HWND,
+        rect: PhysicalRect,
+        egui_ctx: egui::Context,
+        sample_desktop: bool,
+    ) -> Result<(Self, InitReport)> {
         let width = rect.width;
         let height = rect.height;
         unsafe {
@@ -254,7 +307,8 @@ impl RenderHost {
 
             println!("[host] step: glass VS/PS/sampler/texture/cbuffers");
             let status = env!("AEOLIA_SHADER_STATUS");
-            let (glass_vs, glass_ps, glass_sampler, glass_srv, glass_cb, legacy_cb) =
+            let (glass_vs, glass_ps, glass_sampler, glass_texture, glass_srv, glass_cb,
+                 legacy_cb, glass_live, glass_note) =
                 if status == "COMPILED" {
                     let vs_blob = std::fs::read(env!("AEOLIA_SHADER_VS"))?;
                     let ps_blob = std::fs::read(env!("AEOLIA_SHADER_PS"))?;
@@ -280,20 +334,45 @@ impl RenderHost {
                     let mut sampler = None;
                     device.CreateSamplerState(&sampler_desc, Some(&mut sampler))?;
 
-                    // Procedural backdrop: the prototype used a 64x64 gradient;
-                    // real desktop capture belongs to a later capture adapter.
+                    // Issue #20: feed the glass sampler from a real live
+                    // desktop sample when the interactive host asks for one.
+                    // The GDI adapter supplies raw RGBA bytes (never base64);
+                    // a denial is reported honestly and falls back to the
+                    // procedural gradient without changing any HLSL source.
                     let tex_w = 64u32;
                     let tex_h = 64u32;
-                    let mut pixels = vec![0u8; (tex_w * tex_h * 4) as usize];
-                    for y in 0..tex_h {
-                        for x in 0..tex_w {
-                            let i = ((y * tex_w + x) * 4) as usize;
-                            pixels[i] = (x * 4) as u8;
-                            pixels[i + 1] = (y * 4) as u8;
-                            pixels[i + 2] = 200;
-                            pixels[i + 3] = 255;
+                    let (pixels, glass_live, glass_note) = if sample_desktop {
+                        let monitor = crate::shell::monitor_dip(hwnd);
+                        let physical = crate::geometry::logical_to_physical(
+                            crate::geometry::LogicalRect {
+                                x: 0,
+                                y: 0,
+                                width: monitor.width.max(1) as u32,
+                                height: monitor.height.max(1) as u32,
+                            },
+                            crate::shell::dpi_scale(hwnd),
+                        );
+                        match crate::capture::live_glass_sample(physical) {
+                            Ok(sample) => (
+                                resample_rgba(
+                                    &sample.pixels, sample.width, sample.height, tex_w, tex_h,
+                                ),
+                                true,
+                                sample.note,
+                            ),
+                            Err(e) => (
+                                procedural_glass_pixels(tex_w, tex_h),
+                                false,
+                                e,
+                            ),
                         }
-                    }
+                    } else {
+                        (
+                            procedural_glass_pixels(tex_w, tex_h),
+                            false,
+                            "self-test: fixture backend, no live desktop sample".to_string(),
+                        )
+                    };
                     let tex_desc = D3D11_TEXTURE2D_DESC {
                         Width: tex_w,
                         Height: tex_h,
@@ -330,9 +409,13 @@ impl RenderHost {
                     Self::create_constant_buffer(&device, &glass_constants(width as f32, height as f32), &mut cb)?;
                     let mut lcb = None;
                     Self::create_constant_buffer(&device, &legacy_params(width as f32, height as f32), &mut lcb)?;
-                    (vs, ps, sampler, srv, cb, lcb)
+                    (vs, ps, sampler, Some(texture), srv, cb, lcb, glass_live, glass_note)
                 } else {
-                    (None, None, None, None, None, None)
+                    (
+                        None, None, None, None, None, None, None,
+                        false,
+                        "glass shader not compiled; no texture seam".to_string(),
+                    )
                 };
 
             let report = InitReport {
@@ -345,6 +428,8 @@ impl RenderHost {
                 d2d_context: d2d_context.as_raw() as usize,
                 dwrite_factory: dwrite.as_raw() as usize,
                 glass_shader: status,
+                glass_live,
+                glass_note: glass_note.clone(),
                 egui_renderer: true,
             };
 
@@ -364,6 +449,7 @@ impl RenderHost {
                     glass_vs,
                     glass_ps,
                     glass_sampler,
+                    glass_texture,
                     glass_srv,
                     glass_cb,
                     legacy_cb,
@@ -539,6 +625,34 @@ impl RenderHost {
         Err(windows::core::Error::from_hresult(
             windows::Win32::Foundation::E_FAIL,
         ))
+    }
+
+    /// Replace the glass texture bytes with a fresh raw-RGBA desktop sample.
+    /// The SRV and shader binding are untouched; only texture contents change.
+    /// An honest error is returned when the seam is unavailable.
+    pub fn refresh_glass(
+        &mut self,
+        sample: &crate::capture::GlassSample,
+    ) -> std::result::Result<(), String> {
+        if self.shader_status != "COMPILED" {
+            return Err("glass shader not compiled".to_string());
+        }
+        let texture = self
+            .glass_texture
+            .as_ref()
+            .ok_or_else(|| "glass texture unavailable".to_string())?;
+        let pixels = resample_rgba(&sample.pixels, sample.width, sample.height, 64, 64);
+        unsafe {
+            self.context.UpdateSubresource(
+                texture,
+                0,
+                None,
+                pixels.as_ptr() as *const std::ffi::c_void,
+                64 * 4,
+                0,
+            );
+        }
+        Ok(())
     }
 
     /// Render one immutable frame snapshot. The host never owns canonical

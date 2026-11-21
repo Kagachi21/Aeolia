@@ -14,6 +14,7 @@
 //! and exits nonzero on any mismatch.
 
 mod app_state;
+mod capture;
 mod clock;
 mod expanded_ui;
 mod geometry;
@@ -373,6 +374,588 @@ fn check_utility_step(label: &str, snapshot: &app_state::FrameSnapshot) {
     }
 }
 
+/// Deterministic capture output directory used only by `--self-test`. It is
+/// reset at the start of every run so file names and artifact counts are
+/// reproducible and stale PNGs cannot mask a failed write.
+fn capture_selftest_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join("aeolia-capture-selftest")
+}
+
+/// Parse an inline capture fixture. Serde defaults cover every omitted field,
+/// so each step only states the scenario it actually exercises.
+fn capture_fixture(json: &str) -> crate::capture::CaptureFixture {
+    serde_json::from_str(json).expect("inline capture fixture must parse")
+}
+
+/// Fresh canonical state with an injected capture fixture and deterministic
+/// intents. Adapters only report results; `AppState::apply` owns mutation.
+fn capture_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_capture_fixture(&capture_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test capture intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable capture state for one deterministic step: every
+/// fingerprint line plus every real PNG path written by that step.
+fn check_capture_step(label: &str, snapshot: &app_state::FrameSnapshot, png_paths: &[String]) {
+    let c = &snapshot.capture;
+    println!("[capture {}] {}", label, c.summary());
+    for line in &c.lines {
+        println!("[capture {}] {line}", label);
+    }
+    for path in png_paths {
+        println!("[capture {}] PNG {}", label, path);
+    }
+}
+
+/// Fixture-backed OS panels (issues #17-#20). Kept in a separate function so
+/// debug builds do not allocate a ~900 KB stack frame in self_test (the
+/// frame must leave room for the render host / D3D11 device creation).
+fn self_test_os_panels(failures: &mut i32) {
+    // ---- Issue #17: notifications end to end, deterministic and DB-free ----
+    println!("------------------------------------------------------------");
+    println!("[self-test] Notifications: arrival -> FIFO banner -> open/reply -> hint -> dismissal -> cleanup");
+    const NOTICE_FIXTURE: &str = r#"{
+      "high_water": "0",
+      "toasts": [
+        {"id":"1","aumid":"5319275A.WhatsAppDesktop!App","at":"134000000000000000","payload":"<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"},
+        {"id":"2","aumid":"Discord","at":"134000000000000001","payload":"<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"}
+      ],
+      "service": {"meeting":true,"meeting_app":"Zoom","online":true,"resume_offer":false}
+    }"#;
+    macro_rules! expect {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut *failures)
+        };
+    }
+    macro_rules! expect_media {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut *failures)
+        };
+    }
+
+    // 1: notifier arrival. Both rows parse, the newest notice heads the panel
+    // while the oldest heads the FIFO banner. The meeting must NOT hold them.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
+    check_notification_step("01 arrival", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.notice_count_text == "2 notices", "expected 2 arrived notices");
+    expect!(n.notice_titles == vec!["Pesan Discord", "Pesan WhatsApp"], "newest-first panel order");
+    expect!(n.banner_active && n.banner_title == "Pesan WhatsApp", "oldest notice heads FIFO banner");
+    expect!(n.banner_shown == vec!["Pesan WhatsApp"], "banner FIFO order");
+    expect!(n.toast_emitted == 2 && n.toast_polls == 1, "toast parse count");
+    expect!(n.widened_pill_width == 400, "BANNER_EXTRA widens 150px pill to 400px");
+    expect!(!n.held_during_meeting, "notices must never be held during a meeting");
+    expect!(n.service_text == "Meeting mode · Zoom. Notifikasi tetap masuk.", "service bar exact string");
+
+    // 2: 4200 ms elapses, 350 ms gap, then the second banner appears.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "Tick(4200)", "Tick(350)"],
+    );
+    check_notification_step("02 banner FIFO timing", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.banner_active && n.banner_title == "Pesan Discord", "second banner after 4200+350 ms");
+    expect!(n.banner_shown == vec!["Pesan WhatsApp", "Pesan Discord"], "FIFO shown order");
+    expect!(n.banner_remaining_ms == 4200, "each banner restarts its 4200 ms timer");
+
+    // 3: open focuses via an intent adapter, but focus is never claimed as real.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("03 open honesty", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.launch_code == "none", "open accepted by fixture");
+    expect!(!n.launch_focused, "simulated focus must stay false");
+    expect!(n.launch_target == "shell:AppsFolder\\Discord", "AUMID focus target recorded");
+
+    // 4: reply is unsupported inline: it opens the app, writes no clipboard and
+    // never auto-pastes a protocol URL.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeReply"]);
+    check_notification_step("04 reply unsupported", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.reply_hint == "Perintah dibuka diterima Windows · cek jendela aplikasi", "unfocused reply hint");
+    expect!(n.lines.iter().any(|l| l.contains("clipboard_writes=0") && l.contains("auto_pastes=0")), "no clipboard/auto-paste");
+
+    // 5-6: the 4200 ms open-state hint strip and explicit dismissal.
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow"]);
+    check_notification_step("05 hint strip", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.hint_visible && n.hint_remaining_ms == 4200, "hint lasts 4200 ms");
+    expect!(n.hint_text == "Discord · Halo dari Budi", "hint exact 'app · body' string");
+
+    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow", "HintDismiss"]);
+    check_notification_step("06 hint dismissal", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(!n.hint_visible && n.hint_dismissals == 1, "hint dismissal clears the strip");
+
+    // 7: a banner arriving in mini wakes the notch to pill and returns to mini
+    // when the banner ends (island.ts:129-152).
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["BannerContext(mini)", "PollToasts"],
+    );
+    check_notification_step("07 mini queue", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(!n.banner_active && n.banner_context == "mini", "mini never shows a banner overlay");
+    expect!(n.banner_shown.is_empty(), "queued banner not shifted in mini");
+
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["BannerContext(mini)", "PollToasts", "Tick(400)", "Tick(4200)"],
+    );
+    check_notification_step("08 mini wake and return", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.banner_context == "mini" && !n.banner_mini_awake, "notch returns to mini after banner");
+
+    // 9: opening the card clears the pill banner overlay and timers.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "BannerContext(open)"],
+    );
+    check_notification_step("09 overlay cleanup", &s.snapshot());
+    expect!(!s.snapshot().notifications.banner_active, "open card clears banner overlay");
+
+    // 10: clear all notices and verify the exact empty string.
+    let s = notification_self_test_state(
+        NOTICE_FIXTURE,
+        &["PollToasts", "NoticesClear"],
+    );
+    check_notification_step("10 clear notices", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(n.notice_count_text == "0 notices", "clear all empties the panel");
+    expect!(n.lines.iter().any(|l| l.contains("Belum ada notifikasi dari aplikasi.")), "empty notice string");
+
+    // 11-12: honest permission-denied, missing-source and recorded DB contract.
+    const DENIED_FIXTURE: &str = r#"{
+      "high_water":"0","notice_open_links":false,
+      "toasts":[{"id":"1","aumid":"WhatsApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
+    }"#;
+    let s = notification_self_test_state(DENIED_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("11 denied open", &s.snapshot());
+    expect!(s.snapshot().notifications.launch_code == "disabled", "disabled notice links are honest");
+
+    const UNKNOWN_FIXTURE: &str = r#"{
+      "high_water":"0",
+      "toasts":[{"id":"1","aumid":"UnknownApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
+    }"#;
+    let s = notification_self_test_state(UNKNOWN_FIXTURE, &["PollToasts", "NoticeOpen"]);
+    check_notification_step("12 missing source", &s.snapshot());
+    expect!(s.snapshot().notifications.launch_code == "unknown-app", "unknown source is honest");
+    for line in &s.snapshot().notifications.lines {
+        if line.starts_with("toast|") {
+            expect!(line.contains("live_db=false"), "no live wpndatabase.db in self-test");
+            expect!(line.contains("read_only=true"), "recorded request is read-only");
+        }
+    }
+
+    // 13: the meeting rising edge queues its own banner. It never suppresses
+    // notice arrival — the two banner sources share one FIFO queue.
+    let mut s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
+    s.notifications.meeting_rising_edge("Zoom");
+    check_notification_step("13 meeting banner", &s.snapshot());
+    let n = &s.snapshot().notifications;
+    expect!(
+        n.lines.iter().any(|l| l.starts_with("banner|") && l.contains("queued=") && l.contains("Meeting mode")),
+        "meeting banner queued behind the notice banner"
+    );
+    expect!(
+        n.notice_count_text == "2 notices",
+        "meeting must not hold or drop arriving notices"
+    );
+    expect!(
+        crate::notifications::MEETING_CALLOUT_MS == 2400,
+        "meeting call animation is 2.4 s"
+    );
+
+    // ---- Issue #18: media, lyrics, colors, adhan and both panels --------
+    println!("------------------------------------------------------------");
+    println!("[self-test] Media: title -> LRC -> colors -> adhan -> Music/Sholat panels (fixture only)");
+    expect_media!(true, "media section entered");
+
+    const MEDIA_WINDOWS: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}]}"#;
+    // 1: window-title detection; the same state feeds the Pill marquee and
+    // both panels. No SMTC source is claimed.
+    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia"]);
+    check_media_step("01 title", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.media_title == "Lagu - Artis" && m.media_playing, "fixture window-title detection");
+    expect_media!(!m.smtc_available, "never claim an SMTC source");
+    expect_media!(s.snapshot().pill.media.base_title == "Lagu - Artis", "Pill marquee consumes same media state");
+
+    // 2: no window title and no player -> honest title-derived fallback.
+    let s = media_self_test_state(r#"{"windows":[]}"#, &["PollMedia"]);
+    check_media_step("02 fallback", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(!m.media_playing && m.media_title.is_empty(), "no media is not fabricated");
+    expect_media!(m.fallback_title == "Tidak ada lagu" && m.fallback_sub == "Putar musik di pemutar mana pun",
+        "exact title-derived fallback copy");
+
+    // 3: synced LRC fixture -> parse + auto-start without the Mulai click.
+    const LRC_FIXTURE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"get":{"synced_lyrics":"[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"}}}"#;
+    let s = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
+    check_media_step("03 lrc", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.lrc_lines == 3 && m.lrc_kind == "LRC", "LRC parse line count and kind");
+    expect_media!(m.lyric_total == 5.0, "lyric total is the final timestamp");
+    expect_media!(m.lyric_text == "Satu" && m.lyric_state == "Berputar", "auto-LRC starts the timeline");
+    expect_media!(m.music.title == "Artis" && m.music.sub == "Lagu", "Music panel track copy");
+    expect_media!(m.music.lyric_meta == "3 baris · LRC" && m.music.rate == "1,0×", "Music panel lyric copy");
+
+    // 4: offset and speed applied live to the deterministic progress clock.
+    let s = media_self_test_state(LRC_FIXTURE, &[
+        "PollMedia", "FetchLyrics", "SetFloat(lyricsSpeed,1.5)",
+        "SetFloat(lyricsOffsetSec,-2)", "LyricTick(2500)",
+    ]);
+    check_media_step("04 offset-speed", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!((m.lyric_at - 1.75).abs() < 0.01, "speed 1.5 and offset -2 applied to progress");
+    expect_media!(m.lyric_rate == "1,5×", "rate copy uses Indonesian comma");
+
+    // 5: missing network and malformed lyrics report honestly; manual LRC
+    // from Settings is the only remaining source.
+    const OFFLINE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"network_available":false,"get":{"synced_lyrics":"no timestamp here"}}}"#;
+    let s = media_self_test_state(OFFLINE, &["PollMedia", "FetchLyrics"]);
+    check_media_step("05 offline", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.lines.iter().any(|l| l.contains("error=true")), "offline fetch is honest");
+    expect_media!(m.music.lyric_meta == "Belum ada lirik", "no invented lyric lines");
+
+    // 6: iTunes fixture search -> decoded palette -> documented deep hex.
+    const ITUNES: &str = r##"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"colors":{"search_results":[{"track_name":"Lagu","artwork_url_100":"https://is1.example/abc/100x100bb.jpg"}],"artwork_colors":["#808080","#808080","#808080"]}}"##;
+    let s = media_self_test_state(ITUNES, &["PollMedia", "FetchColors"]);
+    check_media_step("06 colors-itunes", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.palette_source == "itunes" && m.palette.is_some(), "iTunes fixture palette");
+    expect_media!(m.lines.iter().any(|l| l.contains("300x300bb.jpg")), "artwork upgrade recorded");
+
+    // 7: no artwork -> deterministic g0..g5 fallback palette, exact hex.
+    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia", "FetchColors"]);
+    check_media_step("07 colors-fallback", &s.snapshot());
+    let snap = s.snapshot();
+    let m = &snap.media;
+    expect_media!(m.palette_source == "fallback" && m.gradient == "g5", "deterministic g0 fallback");
+    let p = m.palette.as_ref().expect("fallback palette");
+    expect_media!(p.c1 == "#2a7a7a" && p.c2 == "#1f4278" && p.c3 == "#101f38", "exact g0 hex values");
+
+    // 8: adhan trigger outcomes with honest audio-support state.
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#,
+        &["SetBool(adhanEnabled,true)", "AdhanTrigger(Dzuhur)"]);
+    check_media_step("08 adhan-beep", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "beep", "no file -> 740 Hz beep");
+    expect_media!(s.snapshot().media.adhan_notify == "Dzuhur sudah masuk.", "exact worship notice copy");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
+        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)", "AdhanTrigger(Subuh)",
+    ]);
+    check_media_step("09 adhan-file", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "file", "Fajr recitation with file");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
+        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)",
+        "SetBool(adhanFajr,false)", "AdhanTrigger(Subuh)",
+    ]);
+    check_media_step("10 adhan-fajr-optout", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "beep", "Fajr opt-out uses short beep");
+    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#, &["AdhanTrigger(Dzuhur)"]);
+    check_media_step("11 adhan-disabled", &s.snapshot());
+    expect_media!(s.snapshot().media.adhan_outcome == "disabled", "adhan disabled by default");
+    let s = media_self_test_state("{}", &["BeepTest"]);
+    check_media_step("12 beep-test", &s.snapshot());
+    expect_media!(s.snapshot().media.lines.iter().any(|l| l.contains("tone_hz=660")), "660 Hz speaker test");
+
+    // 9: both panels are real fixture-backed registry entries with exact copy.
+    let mut panels_state = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
+    panels_state.apply(Intent::Open(OpenSource::Click));
+    panels_state.apply(Intent::SelectTab(PanelId::Music));
+    let snap = panels_state.snapshot();
+    check_media_step("13 panel-music", &snap);
+    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Music panel implemented");
+    expect_media!(snap.media.music.title == "Artis" && snap.media.music.sub == "Lagu", "Music panel track");
+    let mut panels_state = media_self_test_state("{}", &[]);
+    panels_state.apply(Intent::Open(OpenSource::Click));
+    panels_state.apply(Intent::SelectTab(PanelId::Sholat));
+    let snap = panels_state.snapshot();
+    check_media_step("14 panel-sholat", &snap);
+    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Sholat panel implemented");
+    expect_media!(snap.media.sholat.city == "Jakarta" && snap.media.sholat.times.len() == 5, "five Jakarta prayer rows");
+    expect_media!(snap.media.sholat.hint.contains("Bukan jadwal resmi Kemenag"), "honest prayer-time hint");
+    expect_media!(snap.media.sholat.hint.starts_with("Perkiraan astronomis (Fajr 20°, Isha 18°)."), "exact prayer hint copy");
+
+    // ---- Issue #19: deterministic utility panel walk --------------------
+    // No embedded browser, clipboard write, OS file, notification or audio
+    // device is touched. Only intents and fixture outcomes are asserted.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Utility panels A: Web/Shelf/Clipboard/Timer/Reminders/Water (fixture only)");
+    macro_rules! expect_utility {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut *failures)
+        };
+    }
+
+    // 1: all six panels are implemented registry entries with exact labels.
+    for tab in [
+        PanelId::Web, PanelId::Shelf, PanelId::Clipboard,
+        PanelId::Timer, PanelId::Reminders, PanelId::Water,
+    ] {
+        let mut s = utility_self_test_state("{}", &[]);
+        s.apply(Intent::Open(OpenSource::Click));
+        s.apply(Intent::SelectTab(tab));
+        let snap = s.snapshot();
+        check_utility_step(&format!("01 panel-{}", tab.token()), &snap);
+        expect_utility!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED",
+            "utility panel must be implemented");
+        expect_utility!(snap.expanded.as_ref().unwrap().active_tab == tab,
+            "utility panel tab must be selectable");
+    }
+
+    // 2: Web default copy and http/https gated open intent.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("02 web-default", &snap);
+    let w = &snap.utility.web;
+    expect_utility!(w.sites.len() == 3 && w.sites[0].0 == "YT Music" && w.sites[0].1 == "music.youtube.com",
+        "exact default site copy");
+    expect_utility!(w.add_site == "+ Add a site" && w.save_label == "Simpan", "exact add-site form copy");
+    let s = utility_self_test_state("{}", &["WebOpen(https://www.youtube.com)", "WebAddSite(Cat|https://cat.test)"]);
+    let snap = s.snapshot();
+    check_utility_step("03 web-open", &snap);
+    expect_utility!(snap.utility.web_open_outcome == "intent-only", "open is intent only");
+    expect_utility!(snap.utility.web.sites.len() == 4 && snap.utility.web.sites[3].1 == "cat.test", "fixture site added");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("embedded_browser=false")), "no embedded browser claimed");
+    let s = utility_self_test_state("{}", &["WebOpen(file:///C:/secret)"]);
+    expect_utility!(s.snapshot().utility.web_open_outcome.contains("rejected"), "non-http URL rejected");
+
+    // 3: Shelf empty copy and fixture-backed add.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("04 shelf-default", &snap);
+    expect_utility!(snap.utility.shelf.drop_label == "Drop files here"
+        && snap.utility.shelf.empty_text == "Shelf kosong. Seret file ke area di atas.",
+        "exact shelf default copy");
+    let s = utility_self_test_state("{}", &["ShelfAdd(catatan.txt|1536|3)"]);
+    let snap = s.snapshot();
+    check_utility_step("05 shelf-add", &snap);
+    expect_utility!(snap.utility.shelf.rows[0].size == "1.5 KB" && snap.utility.shelf.rows[0].time == "3m",
+        "exact shelf row size and relative time");
+
+    // 4: Clipboard count/empty copy and the three transient feedback strings.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("06 clip-default", &snap);
+    expect_utility!(snap.utility.clipboard.count_text == "0 item" && snap.utility.clipboard.clear_label == "Clear",
+        "exact clipboard count and Clear copy");
+    const CLIP_FIXTURE: &str = r#"{"clips":[{"id":"clip-1","text":"Halo   dunia","at_age_min":2}]}"#;
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(clip-1)"]);
+    let snap = s.snapshot();
+    check_utility_step("07 clip-copy", &snap);
+    expect_utility!(snap.utility.clip_feedback == "Tersalin", "Salin feedback is exact");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_clipboard_write=false")),
+        "no real clipboard write claimed");
+    expect_utility!(snap.utility.clipboard.rows[0].text == "Halo dunia", "whitespace collapsed like working tree");
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipPaste(clip-1)"]);
+    let snap = s.snapshot();
+    check_utility_step("08 clip-paste", &snap);
+    expect_utility!(snap.utility.clip_feedback == "Ditempel", "Tempel feedback is exact");
+    expect_utility!(snap.utility.auto_pastes == 0, "no auto-paste keystroke is synthesized");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_keystroke=false")),
+        "no real Ctrl+V keystroke is synthesized");
+    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(missing)"]);
+    expect_utility!(s.snapshot().utility.clip_feedback == "Gagal", "failed clip action is honest");
+
+    // 5: Timer chips, deterministic countdown, pause/resume and reset.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("09 timer-default", &snap);
+    expect_utility!(snap.utility.timer.text == "Nothing running yet"
+        && snap.utility.timer.chips == vec!["1 min", "5 min", "10 min"],
+        "exact timer default copy");
+    let s = utility_self_test_state("{}", &["TimerStart(1)", "TimerTick(30)", "TimerPause", "TimerResume"]);
+    let snap = s.snapshot();
+    check_utility_step("10 timer-countdown", &snap);
+    expect_utility!(snap.utility.timer.text == "0:30 tersisa", "exact timer countdown copy");
+    let s = utility_self_test_state("{}", &["TimerStart(5)", "TimerReset"]);
+    expect_utility!(s.snapshot().utility.timer.text == "Nothing running yet", "Stop resets the timer");
+
+    // 6: Eye break reminder default, active countdown and alarm outcome.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("11 eye-default", &snap);
+    expect_utility!(snap.utility.reminders.title == "Eye break reminder"
+        && snap.utility.reminders.sub == "Istirahatkan mata secara berkala"
+        && snap.utility.reminders.badge == "Mati"
+        && snap.utility.reminders.toggle == "Off",
+        "exact eye reminder default copy");
+    let s = utility_self_test_state("{}", &["EyeSetMin(30)", "EyeTick(70)", "EyeTry"]);
+    let snap = s.snapshot();
+    check_utility_step("12 eye-active", &snap);
+    expect_utility!(snap.utility.reminders.badge == "Aktif" && snap.utility.reminders.toggle == "On",
+        "active eye badge and toggle");
+    expect_utility!(snap.utility.reminders.text == "Pengingat berikutnya dalam 28:50 · lihat jauh 20 detik.",
+        "exact eye countdown copy");
+    expect_utility!(snap.utility.eye_last.contains("Istirahatkan mata") && snap.utility.eye_last.contains("beep_hz=740"),
+        "notification and beep are outcomes only");
+    let s = utility_self_test_state("{}", &["EyeSetMin(45)", "EyeToggle"]);
+    expect_utility!(s.snapshot().utility.reminders.badge == "Mati", "eye toggle off");
+
+    // 7: Water defaults, +140 ml, steppers, Test and fixture-day reset.
+    let s = utility_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_utility_step("13 water-default", &snap);
+    expect_utility!(snap.utility.water.title == "Water reminder"
+        && snap.utility.water.now_text == "0 dari 2L"
+        && snap.utility.water.schedule == "14 kali sehari, sekitar 140 ml · 08.00–22.00",
+        "exact water default copy");
+    let s = utility_self_test_state("{}", &["WaterAdd", "WaterSetEnabled(true)", "WaterStep(goal+)", "WaterTest"]);
+    let snap = s.snapshot();
+    check_utility_step("14 water-add", &snap);
+    expect_utility!(snap.utility.water.now_text == "140 dari 2L" && snap.utility.water.toggle_label == "Matikan",
+        "+140 ml and activated state");
+    expect_utility!(snap.utility.water.schedule == "14 kali sehari, sekitar 160 ml · 08.00–22.00",
+        "goal stepper recomputes per-slot ml");
+    expect_utility!(snap.utility.water_last.contains("Waktunya minum") && snap.utility.water_last.contains("beep_hz=740"),
+        "water alarm is an outcome only");
+    let s = utility_self_test_state(
+        r#"{"water_ml":500,"water_day":"2026-11-21","water_enabled":true}"#,
+        &["WaterTickDay(2026-11-22)"]);
+    let snap = s.snapshot();
+    check_utility_step("15 water-day-reset", &snap);
+    expect_utility!(snap.utility.water.now_text == "0 dari 2L", "daily reset by fixture day");
+    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("water-day|day=2026-11-22|reset=true")),
+        "daily reset recorded honestly");
+
+    // ---- Issue #20: deterministic capture pipeline walk -----------------
+    // The fixture backend writes REAL PNG bytes to a fixed temp directory.
+    // Every artifact is read back and its signature + IHDR dimensions checked;
+    // a lying outcome (blank/protected/denied/record) is a self-test failure.
+    println!("------------------------------------------------------------");
+    println!("[self-test] Capture: full/area/window PNG bytes, cancel, protected/denied honesty, glass seam, record NO-GO");
+    macro_rules! expect_capture {
+        ($ok:expr, $message:expr) => {
+            expect_notice($ok, $message, &mut *failures)
+        };
+    }
+    let cap_dir = capture_selftest_dir();
+    if cap_dir.exists() {
+        std::fs::remove_dir_all(&cap_dir).expect("capture self-test dir must reset");
+    }
+    std::fs::create_dir_all(&cap_dir).expect("capture self-test dir must be created");
+    // Forward slashes are valid on Windows and need no JSON escaping.
+    let cap_dir_token = cap_dir.to_string_lossy().replace('\\', "/");
+    println!("[capture] deterministic output dir: {}", cap_dir.display());
+    let fixture_json = |seq: usize, extra: &str| -> String {
+        if extra.is_empty() {
+            format!(r#"{{"backend":"fixture","capture_dir":"{cap_dir_token}","file_seq":{seq}}}"#)
+        } else {
+            format!(r#"{{"backend":"fixture","capture_dir":"{cap_dir_token}","file_seq":{seq},{extra}}}"#)
+        }
+    };
+    let mut all_png_paths: Vec<String> = Vec::new();
+
+    // 1: full / area / window each write exactly one real, decodable PNG whose
+    //    dimensions match the deterministic fixture image (320x180).
+    for (step, intent_token, mode, seq) in [
+        ("01-full", "CaptureFull", "full", 1usize),
+        ("02-area", "CaptureArea", "area", 2usize),
+        ("03-window", "CaptureWindow", "window", 3usize),
+    ] {
+        let s = capture_self_test_state(&fixture_json(seq, ""), &[intent_token]);
+        let snap = s.snapshot();
+        let paths = s.capture.png_paths().to_vec();
+        all_png_paths.extend(paths.iter().cloned());
+        check_capture_step(step, &snap, &paths);
+        let c = &snap.capture;
+        expect_capture!(c.last_outcome == "ok", "capture outcome must be ok");
+        expect_capture!(c.last_mode == mode, "capture mode must match the tile");
+        expect_capture!(c.last_width == 320 && c.last_height == 180, "fixture PNG dimensions");
+        expect_capture!(paths.len() == 1, "exactly one real PNG written per capture");
+        if let Some(path) = paths.first() {
+            expect_capture!(path.ends_with(".png"), "artifact must be a .png file");
+            match capture::inspect_png(std::path::Path::new(path)) {
+                Ok((w, h)) => {
+                    println!("[capture {}] PNG verified: {}x{} {}", step, w, h, path);
+                    expect_capture!((w, h) == (320, 180), "PNG IHDR dimensions must match state");
+                }
+                Err(e) => {
+                    eprintln!("[capture {}] FAIL PNG verify: {}", step, e);
+                    *failures += 1;
+                }
+            }
+        }
+        expect_capture!(c.lines.iter().any(|l| l.starts_with("capture-png|")), "PNG path fingerprint line");
+        expect_capture!(c.status_text.starts_with(capture::CAP_SAVED_PREFIX), "saved status prefix");
+    }
+
+    // 2: Esc-in-area-cancel reports 'Dibatalkan' and writes no file.
+    let s = capture_self_test_state(&fixture_json(4, r#""area_cancel":true"#), &["CaptureArea"]);
+    let snap = s.snapshot();
+    check_capture_step("04-area-cancel", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.last_outcome == "cancelled", "area cancel outcome");
+    expect_capture!(snap.capture.status_text == capture::CAP_CANCELLED, "exact cancel string");
+    expect_capture!(snap.capture.last_path.is_empty() && s.capture.png_paths().is_empty(), "cancel writes no file");
+
+    // 3: protected / denied / blank / missing adapters never claim success.
+    for (step, extra, intent_token, expected) in [
+        ("05-protected", r#""window_protected":true"#, "CaptureWindow", "protected"),
+        ("06-denied", r#""screen_denied":true"#, "CaptureFull", "denied"),
+        ("07-blank-window", r#""window_blank":true"#, "CaptureWindow", "blank-window"),
+        ("08-no-window", r#""window_missing":true"#, "CaptureWindow", "no-window"),
+    ] {
+        let s = capture_self_test_state(&fixture_json(8, extra), &[intent_token]);
+        let snap = s.snapshot();
+        check_capture_step(step, &snap, s.capture.png_paths());
+        expect_capture!(snap.capture.last_outcome == expected, "honest adapter failure outcome");
+        expect_capture!(snap.capture.last_width == 0 && snap.capture.last_height == 0, "no image on failure");
+        expect_capture!(s.capture.png_paths().is_empty(), "failed capture writes no PNG");
+        expect_capture!(!snap.capture.status_text.starts_with(capture::CAP_SAVED_PREFIX), "no false saved status");
+    }
+
+    // 4: record screen stays an honest NO-GO: no encoder, no MP4/WebM, no PNG
+    //    sequence renamed as a video, and supported=false in the snapshot.
+    let s = capture_self_test_state(&fixture_json(9, ""), &["CaptureRecord"]);
+    let snap = s.snapshot();
+    check_capture_step("09-record-nogo", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.last_outcome == "record-no-go", "record outcome is NO-GO");
+    expect_capture!(!snap.capture.record_supported, "record is unsupported");
+    expect_capture!(snap.capture.record_error == capture::CAP_RECORD_NOGO, "exact record NO-GO string");
+    expect_capture!(snap.capture.record_note == capture::CAP_RECORD_HINT, "exact no-fabrication note");
+    expect_capture!(snap.capture.last_path.is_empty() && s.capture.png_paths().is_empty(), "record writes no file");
+
+    // 5: one desktop sample feeds the glass seam as raw RGBA (never base64).
+    let s = capture_self_test_state(&fixture_json(10, ""), &["CaptureGlassSample"]);
+    let snap = s.snapshot();
+    check_capture_step("10-glass-sample", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.glass_origin == "desktop", "glass origin is the desktop");
+    expect_capture!(snap.capture.glass_supported, "glass sampling is supported");
+    expect_capture!(!snap.capture.glass_base64, "no base64 frame stream on the glass seam");
+    expect_capture!(snap.capture.glass_hash.len() == 16, "raw-byte hash is present");
+    expect_capture!(snap.capture.glass_width == 64 && snap.capture.glass_height == 64, "glass sample dimensions");
+
+    // 6: Buka folder is an intent-only result; no shell verb runs in self-test.
+    let s = capture_self_test_state(&fixture_json(11, ""), &["CaptureFolder"]);
+    let snap = s.snapshot();
+    check_capture_step("11-open-folder", &snap, s.capture.png_paths());
+    expect_capture!(snap.capture.folder_path == cap_dir_token, "folder path echoes the fixture dir");
+
+    expect_capture!(all_png_paths.len() == 3, "full/area/window must write exactly three real PNGs");
+    println!("[capture] real PNG artifacts ({}):", all_png_paths.len());
+    for path in &all_png_paths {
+        println!("[capture] {path}");
+    }
+
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -435,7 +1018,7 @@ fn self_test(frames: u32) -> i32 {
     }
 
     let egui_ctx = egui::Context::default();
-    let (mut render_host, report) = match RenderHost::new(hwnd, initial_physical, egui_ctx) {
+    let (mut render_host, report) = match RenderHost::new(hwnd, initial_physical, egui_ctx, false) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("[FAIL] render host creation failed: {e}");
@@ -443,6 +1026,7 @@ fn self_test(frames: u32) -> i32 {
         }
     };
     println!("[device] driver={} feature_level={:#x}", report.driver, report.feature_level);
+    println!("[glass] live={} note={}", report.glass_live, report.glass_note);
     println!("[device] D3D11 device={:#x} context={:#x} swapchain={:#x}", report.device, report.context, report.swapchain);
     println!("[device] D2D device={:#x} context={:#x} DWrite factory={:#x}", report.d2d_device, report.d2d_context, report.dwrite_factory);
     println!("[device] egui renderer initialized={} (input/draw only in Expanded Mode)", report.egui_renderer);
@@ -1008,423 +1592,13 @@ fn self_test(frames: u32) -> i32 {
         }
     }
 
-    // ---- Issue #17: notifications end to end, deterministic and DB-free ----
-    println!("------------------------------------------------------------");
-    println!("[self-test] Notifications: arrival -> FIFO banner -> open/reply -> hint -> dismissal -> cleanup");
-    const NOTICE_FIXTURE: &str = r#"{
-      "high_water": "0",
-      "toasts": [
-        {"id":"1","aumid":"5319275A.WhatsAppDesktop!App","at":"134000000000000000","payload":"<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"},
-        {"id":"2","aumid":"Discord","at":"134000000000000001","payload":"<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"}
-      ],
-      "service": {"meeting":true,"meeting_app":"Zoom","online":true,"resume_offer":false}
-    }"#;
-    macro_rules! expect {
-        ($ok:expr, $message:expr) => {
-            expect_notice($ok, $message, &mut failures)
-        };
-    }
-    macro_rules! expect_media {
-        ($ok:expr, $message:expr) => {
-            expect_notice($ok, $message, &mut failures)
-        };
-    }
-
-    // 1: notifier arrival. Both rows parse, the newest notice heads the panel
-    // while the oldest heads the FIFO banner. The meeting must NOT hold them.
-    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
-    check_notification_step("01 arrival", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.notice_count_text == "2 notices", "expected 2 arrived notices");
-    expect!(n.notice_titles == vec!["Pesan Discord", "Pesan WhatsApp"], "newest-first panel order");
-    expect!(n.banner_active && n.banner_title == "Pesan WhatsApp", "oldest notice heads FIFO banner");
-    expect!(n.banner_shown == vec!["Pesan WhatsApp"], "banner FIFO order");
-    expect!(n.toast_emitted == 2 && n.toast_polls == 1, "toast parse count");
-    expect!(n.widened_pill_width == 400, "BANNER_EXTRA widens 150px pill to 400px");
-    expect!(!n.held_during_meeting, "notices must never be held during a meeting");
-    expect!(n.service_text == "Meeting mode · Zoom. Notifikasi tetap masuk.", "service bar exact string");
-
-    // 2: 4200 ms elapses, 350 ms gap, then the second banner appears.
-    let s = notification_self_test_state(
-        NOTICE_FIXTURE,
-        &["PollToasts", "Tick(4200)", "Tick(350)"],
-    );
-    check_notification_step("02 banner FIFO timing", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.banner_active && n.banner_title == "Pesan Discord", "second banner after 4200+350 ms");
-    expect!(n.banner_shown == vec!["Pesan WhatsApp", "Pesan Discord"], "FIFO shown order");
-    expect!(n.banner_remaining_ms == 4200, "each banner restarts its 4200 ms timer");
-
-    // 3: open focuses via an intent adapter, but focus is never claimed as real.
-    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeOpen"]);
-    check_notification_step("03 open honesty", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.launch_code == "none", "open accepted by fixture");
-    expect!(!n.launch_focused, "simulated focus must stay false");
-    expect!(n.launch_target == "shell:AppsFolder\\Discord", "AUMID focus target recorded");
-
-    // 4: reply is unsupported inline: it opens the app, writes no clipboard and
-    // never auto-pastes a protocol URL.
-    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "NoticeReply"]);
-    check_notification_step("04 reply unsupported", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.reply_hint == "Perintah dibuka diterima Windows · cek jendela aplikasi", "unfocused reply hint");
-    expect!(n.lines.iter().any(|l| l.contains("clipboard_writes=0") && l.contains("auto_pastes=0")), "no clipboard/auto-paste");
-
-    // 5-6: the 4200 ms open-state hint strip and explicit dismissal.
-    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow"]);
-    check_notification_step("05 hint strip", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.hint_visible && n.hint_remaining_ms == 4200, "hint lasts 4200 ms");
-    expect!(n.hint_text == "Discord · Halo dari Budi", "hint exact 'app · body' string");
-
-    let s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts", "HintShow", "HintDismiss"]);
-    check_notification_step("06 hint dismissal", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(!n.hint_visible && n.hint_dismissals == 1, "hint dismissal clears the strip");
-
-    // 7: a banner arriving in mini wakes the notch to pill and returns to mini
-    // when the banner ends (island.ts:129-152).
-    let s = notification_self_test_state(
-        NOTICE_FIXTURE,
-        &["BannerContext(mini)", "PollToasts"],
-    );
-    check_notification_step("07 mini queue", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(!n.banner_active && n.banner_context == "mini", "mini never shows a banner overlay");
-    expect!(n.banner_shown.is_empty(), "queued banner not shifted in mini");
-
-    let s = notification_self_test_state(
-        NOTICE_FIXTURE,
-        &["BannerContext(mini)", "PollToasts", "Tick(400)", "Tick(4200)"],
-    );
-    check_notification_step("08 mini wake and return", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.banner_context == "mini" && !n.banner_mini_awake, "notch returns to mini after banner");
-
-    // 9: opening the card clears the pill banner overlay and timers.
-    let s = notification_self_test_state(
-        NOTICE_FIXTURE,
-        &["PollToasts", "BannerContext(open)"],
-    );
-    check_notification_step("09 overlay cleanup", &s.snapshot());
-    expect!(!s.snapshot().notifications.banner_active, "open card clears banner overlay");
-
-    // 10: clear all notices and verify the exact empty string.
-    let s = notification_self_test_state(
-        NOTICE_FIXTURE,
-        &["PollToasts", "NoticesClear"],
-    );
-    check_notification_step("10 clear notices", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(n.notice_count_text == "0 notices", "clear all empties the panel");
-    expect!(n.lines.iter().any(|l| l.contains("Belum ada notifikasi dari aplikasi.")), "empty notice string");
-
-    // 11-12: honest permission-denied, missing-source and recorded DB contract.
-    const DENIED_FIXTURE: &str = r#"{
-      "high_water":"0","notice_open_links":false,
-      "toasts":[{"id":"1","aumid":"WhatsApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
-    }"#;
-    let s = notification_self_test_state(DENIED_FIXTURE, &["PollToasts", "NoticeOpen"]);
-    check_notification_step("11 denied open", &s.snapshot());
-    expect!(s.snapshot().notifications.launch_code == "disabled", "disabled notice links are honest");
-
-    const UNKNOWN_FIXTURE: &str = r#"{
-      "high_water":"0",
-      "toasts":[{"id":"1","aumid":"UnknownApp","at":"1","payload":"<toast><text>Halo</text><text>Dunia</text></toast>"}]
-    }"#;
-    let s = notification_self_test_state(UNKNOWN_FIXTURE, &["PollToasts", "NoticeOpen"]);
-    check_notification_step("12 missing source", &s.snapshot());
-    expect!(s.snapshot().notifications.launch_code == "unknown-app", "unknown source is honest");
-    for line in &s.snapshot().notifications.lines {
-        if line.starts_with("toast|") {
-            expect!(line.contains("live_db=false"), "no live wpndatabase.db in self-test");
-            expect!(line.contains("read_only=true"), "recorded request is read-only");
-        }
-    }
-
-    // 13: the meeting rising edge queues its own banner. It never suppresses
-    // notice arrival — the two banner sources share one FIFO queue.
-    let mut s = notification_self_test_state(NOTICE_FIXTURE, &["PollToasts"]);
-    s.notifications.meeting_rising_edge("Zoom");
-    check_notification_step("13 meeting banner", &s.snapshot());
-    let n = &s.snapshot().notifications;
-    expect!(
-        n.lines.iter().any(|l| l.starts_with("banner|") && l.contains("queued=") && l.contains("Meeting mode")),
-        "meeting banner queued behind the notice banner"
-    );
-    expect!(
-        n.notice_count_text == "2 notices",
-        "meeting must not hold or drop arriving notices"
-    );
-    expect!(
-        crate::notifications::MEETING_CALLOUT_MS == 2400,
-        "meeting call animation is 2.4 s"
-    );
-
-    // ---- Issue #18: media, lyrics, colors, adhan and both panels --------
-    println!("------------------------------------------------------------");
-    println!("[self-test] Media: title -> LRC -> colors -> adhan -> Music/Sholat panels (fixture only)");
-    expect_media!(true, "media section entered");
-
-    const MEDIA_WINDOWS: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}]}"#;
-    // 1: window-title detection; the same state feeds the Pill marquee and
-    // both panels. No SMTC source is claimed.
-    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia"]);
-    check_media_step("01 title", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(m.media_title == "Lagu - Artis" && m.media_playing, "fixture window-title detection");
-    expect_media!(!m.smtc_available, "never claim an SMTC source");
-    expect_media!(s.snapshot().pill.media.base_title == "Lagu - Artis", "Pill marquee consumes same media state");
-
-    // 2: no window title and no player -> honest title-derived fallback.
-    let s = media_self_test_state(r#"{"windows":[]}"#, &["PollMedia"]);
-    check_media_step("02 fallback", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(!m.media_playing && m.media_title.is_empty(), "no media is not fabricated");
-    expect_media!(m.fallback_title == "Tidak ada lagu" && m.fallback_sub == "Putar musik di pemutar mana pun",
-        "exact title-derived fallback copy");
-
-    // 3: synced LRC fixture -> parse + auto-start without the Mulai click.
-    const LRC_FIXTURE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"get":{"synced_lyrics":"[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"}}}"#;
-    let s = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
-    check_media_step("03 lrc", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(m.lrc_lines == 3 && m.lrc_kind == "LRC", "LRC parse line count and kind");
-    expect_media!(m.lyric_total == 5.0, "lyric total is the final timestamp");
-    expect_media!(m.lyric_text == "Satu" && m.lyric_state == "Berputar", "auto-LRC starts the timeline");
-    expect_media!(m.music.title == "Artis" && m.music.sub == "Lagu", "Music panel track copy");
-    expect_media!(m.music.lyric_meta == "3 baris · LRC" && m.music.rate == "1,0×", "Music panel lyric copy");
-
-    // 4: offset and speed applied live to the deterministic progress clock.
-    let s = media_self_test_state(LRC_FIXTURE, &[
-        "PollMedia", "FetchLyrics", "SetFloat(lyricsSpeed,1.5)",
-        "SetFloat(lyricsOffsetSec,-2)", "LyricTick(2500)",
-    ]);
-    check_media_step("04 offset-speed", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!((m.lyric_at - 1.75).abs() < 0.01, "speed 1.5 and offset -2 applied to progress");
-    expect_media!(m.lyric_rate == "1,5×", "rate copy uses Indonesian comma");
-
-    // 5: missing network and malformed lyrics report honestly; manual LRC
-    // from Settings is the only remaining source.
-    const OFFLINE: &str = r#"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"lyrics":{"network_available":false,"get":{"synced_lyrics":"no timestamp here"}}}"#;
-    let s = media_self_test_state(OFFLINE, &["PollMedia", "FetchLyrics"]);
-    check_media_step("05 offline", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(m.lines.iter().any(|l| l.contains("error=true")), "offline fetch is honest");
-    expect_media!(m.music.lyric_meta == "Belum ada lirik", "no invented lyric lines");
-
-    // 6: iTunes fixture search -> decoded palette -> documented deep hex.
-    const ITUNES: &str = r##"{"windows":[{"process":"chrome.exe","title":"Lagu - Artis - YouTube Music"}],"colors":{"search_results":[{"track_name":"Lagu","artwork_url_100":"https://is1.example/abc/100x100bb.jpg"}],"artwork_colors":["#808080","#808080","#808080"]}}"##;
-    let s = media_self_test_state(ITUNES, &["PollMedia", "FetchColors"]);
-    check_media_step("06 colors-itunes", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(m.palette_source == "itunes" && m.palette.is_some(), "iTunes fixture palette");
-    expect_media!(m.lines.iter().any(|l| l.contains("300x300bb.jpg")), "artwork upgrade recorded");
-
-    // 7: no artwork -> deterministic g0..g5 fallback palette, exact hex.
-    let s = media_self_test_state(MEDIA_WINDOWS, &["PollMedia", "FetchColors"]);
-    check_media_step("07 colors-fallback", &s.snapshot());
-    let snap = s.snapshot();
-    let m = &snap.media;
-    expect_media!(m.palette_source == "fallback" && m.gradient == "g5", "deterministic g0 fallback");
-    let p = m.palette.as_ref().expect("fallback palette");
-    expect_media!(p.c1 == "#2a7a7a" && p.c2 == "#1f4278" && p.c3 == "#101f38", "exact g0 hex values");
-
-    // 8: adhan trigger outcomes with honest audio-support state.
-    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#,
-        &["SetBool(adhanEnabled,true)", "AdhanTrigger(Dzuhur)"]);
-    check_media_step("08 adhan-beep", &s.snapshot());
-    expect_media!(s.snapshot().media.adhan_outcome == "beep", "no file -> 740 Hz beep");
-    expect_media!(s.snapshot().media.adhan_notify == "Dzuhur sudah masuk.", "exact worship notice copy");
-    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
-        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)", "AdhanTrigger(Subuh)",
-    ]);
-    check_media_step("09 adhan-file", &s.snapshot());
-    expect_media!(s.snapshot().media.adhan_outcome == "file", "Fajr recitation with file");
-    let s = media_self_test_state(r#"{"adhan":{"slot":"Subuh","file_present":true}}"#, &[
-        "SetBool(adhanEnabled,true)", "SetText(adhanFile,C://adhan.mp3)",
-        "SetBool(adhanFajr,false)", "AdhanTrigger(Subuh)",
-    ]);
-    check_media_step("10 adhan-fajr-optout", &s.snapshot());
-    expect_media!(s.snapshot().media.adhan_outcome == "beep", "Fajr opt-out uses short beep");
-    let s = media_self_test_state(r#"{"adhan":{"slot":"Dzuhur"}}"#, &["AdhanTrigger(Dzuhur)"]);
-    check_media_step("11 adhan-disabled", &s.snapshot());
-    expect_media!(s.snapshot().media.adhan_outcome == "disabled", "adhan disabled by default");
-    let s = media_self_test_state("{}", &["BeepTest"]);
-    check_media_step("12 beep-test", &s.snapshot());
-    expect_media!(s.snapshot().media.lines.iter().any(|l| l.contains("tone_hz=660")), "660 Hz speaker test");
-
-    // 9: both panels are real fixture-backed registry entries with exact copy.
-    let mut panels_state = media_self_test_state(LRC_FIXTURE, &["PollMedia", "FetchLyrics"]);
-    panels_state.apply(Intent::Open(OpenSource::Click));
-    panels_state.apply(Intent::SelectTab(PanelId::Music));
-    let snap = panels_state.snapshot();
-    check_media_step("13 panel-music", &snap);
-    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Music panel implemented");
-    expect_media!(snap.media.music.title == "Artis" && snap.media.music.sub == "Lagu", "Music panel track");
-    let mut panels_state = media_self_test_state("{}", &[]);
-    panels_state.apply(Intent::Open(OpenSource::Click));
-    panels_state.apply(Intent::SelectTab(PanelId::Sholat));
-    let snap = panels_state.snapshot();
-    check_media_step("14 panel-sholat", &snap);
-    expect_media!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED", "Sholat panel implemented");
-    expect_media!(snap.media.sholat.city == "Jakarta" && snap.media.sholat.times.len() == 5, "five Jakarta prayer rows");
-    expect_media!(snap.media.sholat.hint.contains("Bukan jadwal resmi Kemenag"), "honest prayer-time hint");
-    expect_media!(snap.media.sholat.hint.starts_with("Perkiraan astronomis (Fajr 20°, Isha 18°)."), "exact prayer hint copy");
-
-    // ---- Issue #19: deterministic utility panel walk --------------------
-    // No embedded browser, clipboard write, OS file, notification or audio
-    // device is touched. Only intents and fixture outcomes are asserted.
-    println!("------------------------------------------------------------");
-    println!("[self-test] Utility panels A: Web/Shelf/Clipboard/Timer/Reminders/Water (fixture only)");
-    macro_rules! expect_utility {
-        ($ok:expr, $message:expr) => {
-            expect_notice($ok, $message, &mut failures)
-        };
-    }
-
-    // 1: all six panels are implemented registry entries with exact labels.
-    for tab in [
-        PanelId::Web, PanelId::Shelf, PanelId::Clipboard,
-        PanelId::Timer, PanelId::Reminders, PanelId::Water,
-    ] {
-        let mut s = utility_self_test_state("{}", &[]);
-        s.apply(Intent::Open(OpenSource::Click));
-        s.apply(Intent::SelectTab(tab));
-        let snap = s.snapshot();
-        check_utility_step(&format!("01 panel-{}", tab.token()), &snap);
-        expect_utility!(snap.expanded.as_ref().unwrap().active_status == "IMPLEMENTED",
-            "utility panel must be implemented");
-        expect_utility!(snap.expanded.as_ref().unwrap().active_tab == tab,
-            "utility panel tab must be selectable");
-    }
-
-    // 2: Web default copy and http/https gated open intent.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("02 web-default", &snap);
-    let w = &snap.utility.web;
-    expect_utility!(w.sites.len() == 3 && w.sites[0].0 == "YT Music" && w.sites[0].1 == "music.youtube.com",
-        "exact default site copy");
-    expect_utility!(w.add_site == "+ Add a site" && w.save_label == "Simpan", "exact add-site form copy");
-    let s = utility_self_test_state("{}", &["WebOpen(https://www.youtube.com)", "WebAddSite(Cat|https://cat.test)"]);
-    let snap = s.snapshot();
-    check_utility_step("03 web-open", &snap);
-    expect_utility!(snap.utility.web_open_outcome == "intent-only", "open is intent only");
-    expect_utility!(snap.utility.web.sites.len() == 4 && snap.utility.web.sites[3].1 == "cat.test", "fixture site added");
-    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("embedded_browser=false")), "no embedded browser claimed");
-    let s = utility_self_test_state("{}", &["WebOpen(file:///C:/secret)"]);
-    expect_utility!(s.snapshot().utility.web_open_outcome.contains("rejected"), "non-http URL rejected");
-
-    // 3: Shelf empty copy and fixture-backed add.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("04 shelf-default", &snap);
-    expect_utility!(snap.utility.shelf.drop_label == "Drop files here"
-        && snap.utility.shelf.empty_text == "Shelf kosong. Seret file ke area di atas.",
-        "exact shelf default copy");
-    let s = utility_self_test_state("{}", &["ShelfAdd(catatan.txt|1536|3)"]);
-    let snap = s.snapshot();
-    check_utility_step("05 shelf-add", &snap);
-    expect_utility!(snap.utility.shelf.rows[0].size == "1.5 KB" && snap.utility.shelf.rows[0].time == "3m",
-        "exact shelf row size and relative time");
-
-    // 4: Clipboard count/empty copy and the three transient feedback strings.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("06 clip-default", &snap);
-    expect_utility!(snap.utility.clipboard.count_text == "0 item" && snap.utility.clipboard.clear_label == "Clear",
-        "exact clipboard count and Clear copy");
-    const CLIP_FIXTURE: &str = r#"{"clips":[{"id":"clip-1","text":"Halo   dunia","at_age_min":2}]}"#;
-    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(clip-1)"]);
-    let snap = s.snapshot();
-    check_utility_step("07 clip-copy", &snap);
-    expect_utility!(snap.utility.clip_feedback == "Tersalin", "Salin feedback is exact");
-    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_clipboard_write=false")),
-        "no real clipboard write claimed");
-    expect_utility!(snap.utility.clipboard.rows[0].text == "Halo dunia", "whitespace collapsed like working tree");
-    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipPaste(clip-1)"]);
-    let snap = s.snapshot();
-    check_utility_step("08 clip-paste", &snap);
-    expect_utility!(snap.utility.clip_feedback == "Ditempel", "Tempel feedback is exact");
-    expect_utility!(snap.utility.auto_pastes == 0, "no auto-paste keystroke is synthesized");
-    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("real_keystroke=false")),
-        "no real Ctrl+V keystroke is synthesized");
-    let s = utility_self_test_state(CLIP_FIXTURE, &["ClipCopy(missing)"]);
-    expect_utility!(s.snapshot().utility.clip_feedback == "Gagal", "failed clip action is honest");
-
-    // 5: Timer chips, deterministic countdown, pause/resume and reset.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("09 timer-default", &snap);
-    expect_utility!(snap.utility.timer.text == "Nothing running yet"
-        && snap.utility.timer.chips == vec!["1 min", "5 min", "10 min"],
-        "exact timer default copy");
-    let s = utility_self_test_state("{}", &["TimerStart(1)", "TimerTick(30)", "TimerPause", "TimerResume"]);
-    let snap = s.snapshot();
-    check_utility_step("10 timer-countdown", &snap);
-    expect_utility!(snap.utility.timer.text == "0:30 tersisa", "exact timer countdown copy");
-    let s = utility_self_test_state("{}", &["TimerStart(5)", "TimerReset"]);
-    expect_utility!(s.snapshot().utility.timer.text == "Nothing running yet", "Stop resets the timer");
-
-    // 6: Eye break reminder default, active countdown and alarm outcome.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("11 eye-default", &snap);
-    expect_utility!(snap.utility.reminders.title == "Eye break reminder"
-        && snap.utility.reminders.sub == "Istirahatkan mata secara berkala"
-        && snap.utility.reminders.badge == "Mati"
-        && snap.utility.reminders.toggle == "Off",
-        "exact eye reminder default copy");
-    let s = utility_self_test_state("{}", &["EyeSetMin(30)", "EyeTick(70)", "EyeTry"]);
-    let snap = s.snapshot();
-    check_utility_step("12 eye-active", &snap);
-    expect_utility!(snap.utility.reminders.badge == "Aktif" && snap.utility.reminders.toggle == "On",
-        "active eye badge and toggle");
-    expect_utility!(snap.utility.reminders.text == "Pengingat berikutnya dalam 28:50 · lihat jauh 20 detik.",
-        "exact eye countdown copy");
-    expect_utility!(snap.utility.eye_last.contains("Istirahatkan mata") && snap.utility.eye_last.contains("beep_hz=740"),
-        "notification and beep are outcomes only");
-    let s = utility_self_test_state("{}", &["EyeSetMin(45)", "EyeToggle"]);
-    expect_utility!(s.snapshot().utility.reminders.badge == "Mati", "eye toggle off");
-
-    // 7: Water defaults, +140 ml, steppers, Test and fixture-day reset.
-    let s = utility_self_test_state("{}", &[]);
-    let snap = s.snapshot();
-    check_utility_step("13 water-default", &snap);
-    expect_utility!(snap.utility.water.title == "Water reminder"
-        && snap.utility.water.now_text == "0 dari 2L"
-        && snap.utility.water.schedule == "14 kali sehari, sekitar 140 ml · 08.00–22.00",
-        "exact water default copy");
-    let s = utility_self_test_state("{}", &["WaterAdd", "WaterSetEnabled(true)", "WaterStep(goal+)", "WaterTest"]);
-    let snap = s.snapshot();
-    check_utility_step("14 water-add", &snap);
-    expect_utility!(snap.utility.water.now_text == "140 dari 2L" && snap.utility.water.toggle_label == "Matikan",
-        "+140 ml and activated state");
-    expect_utility!(snap.utility.water.schedule == "14 kali sehari, sekitar 160 ml · 08.00–22.00",
-        "goal stepper recomputes per-slot ml");
-    expect_utility!(snap.utility.water_last.contains("Waktunya minum") && snap.utility.water_last.contains("beep_hz=740"),
-        "water alarm is an outcome only");
-    let s = utility_self_test_state(
-        r#"{"water_ml":500,"water_day":"2026-11-21","water_enabled":true}"#,
-        &["WaterTickDay(2026-11-22)"]);
-    let snap = s.snapshot();
-    check_utility_step("15 water-day-reset", &snap);
-    expect_utility!(snap.utility.water.now_text == "0 dari 2L", "daily reset by fixture day");
-    expect_utility!(snap.utility.lines.iter().any(|l| l.contains("water-day|day=2026-11-22|reset=true")),
-        "daily reset recorded honestly");
-
+    // Kept out of this function: a monolithic self_test held ~90 large
+    // AppState/FrameSnapshot locals, giving debug builds a ~918 KB stack frame
+    // that overflowed before RenderHost::new could create the D3D11 device.
+    self_test_os_panels(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
@@ -1435,11 +1609,41 @@ fn self_test(frames: u32) -> i32 {
         println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
         println!("[PASS] Utility panels A: exact Web/Shelf/Clipboard/Timer/Reminders/Water strings, intent-only controls and fixture-day reset; no OS state fabricated.");
         println!("[NOTE] Utility: no embedded browser or network request, no real desktop file, no real clipboard write or Ctrl+V auto-paste, no OS notification and no WebAudio/740 Hz playback in the native build.");
+        println!("[PASS] Capture: full/area/window wrote real, signature-checked PNGs; cancel/protected/denied/blank/no-window stay honest with no file; glass seam is raw RGBA with no base64; record is an honest NO-GO.");
+        println!("[NOTE] Capture: matrix/self-test use deterministic fixture pixels, not live desktop pixels; live GDI capture and the D3D11 glass seam only run in the interactive Windows shell. No MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
     println!("============================================================");
     if failures > 0 { 4 } else { 0 }
+}
+
+/// Grab one live desktop sample and feed it into the D3D11 glass texture.
+/// Raw RGBA bytes stay inside the render host; AppState records only honest
+/// provenance metadata so the snapshot can never claim more than happened.
+fn refresh_live_glass(hwnd: HWND, host: &mut RenderHost, state: &mut AppState) {
+    let monitor = shell::monitor_dip(hwnd);
+    let physical = geometry::logical_to_physical(
+        geometry::LogicalRect {
+            x: 0,
+            y: 0,
+            width: monitor.width.max(1) as u32,
+            height: monitor.height.max(1) as u32,
+        },
+        shell::dpi_scale(hwnd),
+    );
+    let sample = match capture::live_glass_sample(physical) {
+        Ok(s) => s,
+        Err(e) => {
+            state.capture.record_live_glass(capture::GlassSample::empty(&e));
+            return;
+        }
+    };
+    if let Err(e) = host.refresh_glass(&sample) {
+        state.capture.record_live_glass(capture::GlassSample::empty(&e));
+        return;
+    }
+    state.capture.record_live_glass(sample);
 }
 
 /// Interactive-only persistence: save after a render if egui emitted a
@@ -1493,7 +1697,7 @@ fn run_interactive() -> i32 {
     println!("[shell] native island running: click Pill or rest the cursor to open; Escape, close button or mouse-leave to return.");
 
     let egui_ctx = egui::Context::default();
-    let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx) {
+    let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx, true) {
         Ok(v) => v,
         Err(e) => {
             eprintln!("[FAIL] render host creation failed: {e}");
@@ -1501,11 +1705,13 @@ fn run_interactive() -> i32 {
         }
     };
     println!("[device] driver={} feature_level={:#x} glass={}", report.driver, report.feature_level, report.glass_shader);
+    println!("[glass] live={} note={}", report.glass_live, report.glass_note);
 
     let mut state = AppState::default();
     state.replace_core(persisted);
     state.monitor = live_monitor;
     state.dpi_scale = live_scale;
+    refresh_live_glass(hwnd, &mut render_host, &mut state);
     shell::set_mode(state.mode);
     unsafe {
         SetTimer(Some(hwnd), CLOCK_TIMER_ID as usize, 1000, None);
@@ -1517,6 +1723,7 @@ fn run_interactive() -> i32 {
             match msg.message {
                 WM_TIMER if msg.wParam.0 == CLOCK_TIMER_ID as usize => {
                     state.advance();
+                    refresh_live_glass(hwnd, &mut render_host, &mut state);
                     let rendered = render_and_apply(hwnd, &mut render_host, &mut state);
                     persist_if_changed(&store, &mut last_saved, &state.core);
                     if let Err(e) = rendered {
