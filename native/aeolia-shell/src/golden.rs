@@ -322,6 +322,13 @@ pub struct RowExpected {
     /// Issue #22: exact external-extras user-visible strings.
     #[serde(default)]
     pub extras_strings: Option<ExtrasStringsExpected>,
+    /// Issue #23: exact honest-stub view of the active Deck/Calls surface.
+    #[serde(default)]
+    pub stub_strings: Option<crate::stubs::StubStrings>,
+    /// Issue #23: ordered Deck/Calls surface lines plus the no-fabrication
+    /// honesty line. Every fabricated-success count must be zero.
+    #[serde(default)]
+    pub stub_fingerprint: Option<Vec<String>>,
 }
 
 /// Exact Music panel strings from `MediaSnapshot::music`.
@@ -1381,6 +1388,34 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         }
     }
 
+    // ---- Optional issue #23 honest-stub assertions ----
+    if let Some(expected) = &row.expected.stub_strings {
+        let got = crate::stubs::strings_for(state.active_tab);
+        if &got != expected {
+            failures.push(format!("stub_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.stub_fingerprint {
+        let got = crate::stubs::fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "stub_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "stub_fingerprint length: expected {}, got {}",
+                    expected.len(),
+                    got.len()
+                ));
+            }
+        }
+    }
+
     RowResult { id: row.id.clone(), failures }
 }
 
@@ -2055,5 +2090,54 @@ mod tests {
         let result = evaluate_row(&lying);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("extras_strings")));
+    }
+
+    fn committed_stub_row(id: &str) -> GoldenRow {
+        load()
+            .rows
+            .into_iter()
+            .find(|r| r.id == id)
+            .unwrap_or_else(|| panic!("missing committed row {id}"))
+    }
+
+    #[test]
+    fn golden_stub_rows_cover_deck_and_calls() {
+        for (id, token, copy) in [
+            ("EXP-STUB-008", "deck", "Deck - not implemented in the native build yet."),
+            ("EXP-STUB-CALLS-009", "calls", "Calls - not implemented in the native build yet."),
+        ] {
+            let row = committed_stub_row(id);
+            assert_eq!(row.expected.active_tab.as_deref(), Some(token));
+            assert_eq!(row.expected.stub_text.as_deref(), Some(copy));
+            let s = row.expected.stub_strings.as_ref().unwrap_or_else(|| panic!("{id} stub_strings"));
+            assert_eq!(s.token, token);
+            assert_eq!(s.native_copy, copy);
+            assert_eq!(s.native_status, "STUB");
+            assert!(!s.active);
+            assert_eq!(s.action_count, 0);
+            let fp = row.expected.stub_fingerprint.as_ref().unwrap_or_else(|| panic!("{id} fingerprint"));
+            assert!(fp.iter().any(|l| l.contains("fabricated_success=0")));
+            assert!(evaluate_row(&row).passed(), "{id} must pass as committed");
+        }
+    }
+
+    #[test]
+    fn golden_probe_detects_lying_stub_copy() {
+        let mut row = committed_stub_row("EXP-STUB-008");
+        row.expected.stub_strings.as_mut().unwrap().native_copy = "Deck is now active".into();
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("stub_strings")));
+    }
+
+    #[test]
+    fn golden_probe_detects_fabricated_stub_success() {
+        let mut row = committed_stub_row("EXP-STUB-CALLS-009");
+        let fp = row.expected.stub_fingerprint.as_mut().unwrap();
+        let index = fp.iter().position(|l| l.starts_with("honesty|")).unwrap();
+        fp[index] = fp[index].replace("fabricated_success=0", "fabricated_success=1");
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("stub_fingerprint")));
     }
 }

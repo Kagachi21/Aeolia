@@ -742,7 +742,100 @@
         "active_tab": "deck",
         "persisted_last_tab": "deck",
         "panel_status": "STUB",
-        "stub_text": "Deck - not implemented in the native build yet."
+        "stub_text": "Deck - not implemented in the native build yet.",
+        "stub_strings": {
+          "token": "deck",
+          "tab_label": "Deck",
+          "grid_label": "Deck",
+          "native_copy": "Deck - not implemented in the native build yet.",
+          "working_tree_copy": "Deck belum dibangun: butuh penghubung ponsel. Tombol di bawah membuka pengaturan perangkat seluler Windows.",
+          "source_pointer": "src/renderer/index.html:169,457-460; src/renderer/renderer.ts:878; src/settings/settings.ts:1048",
+          "native_status": "STUB",
+          "active": false,
+          "action_count": 0
+        },
+        "stub_fingerprint": [
+          "stub|deck|tab=Deck|grid=Deck|status=STUB|active=false|copy=Deck - not implemented in the native build yet.|actions=0|working_tree=Deck belum dibangun: butuh penghubung ponsel. Tombol di bawah membuka pengaturan perangkat seluler Windows.|source=src/renderer/index.html:169,457-460; src/renderer/renderer.ts:878; src/settings/settings.ts:1048",
+          "stub|calls|tab=Calls|grid=Calls|status=STUB|active=false|copy=Calls - not implemented in the native build yet.|actions=0|working_tree=Daftar perangkat memerlukan COM audio; untuk sekarang tombol membuka pengaturan suara Windows.|source=src/renderer/index.html:172,462-468; src/renderer/renderer.ts:878,1458-1472",
+          "honesty|active_status=0|contacts=0|decks=0|calls=0|notifications=0|speaker_test_results=0|fabricated_success=0|unknown_actions=rejected"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json"
+    },
+    {
+      "id": "EXP-STUB-CALLS-009",
+      "panel": "Expanded/honest-stubs-calls",
+      "source_pointer": "docs/adr/0002-native-content-parity.md; docs/adr/0004-native-content-parity-evidence.md; src/renderer/index.html:172,462-468; src/renderer/renderer.ts:1458-1472; issue #23",
+      "trigger": "fixed clock; unimplemented Calls panel selected from the All-panels grid; stub copy must not pretend the panel works or fabricate contacts, calls or a speaker test result",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(panels)",
+            "SelectTab(calls)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
+        "active_tab": "calls",
+        "persisted_last_tab": "calls",
+        "panel_status": "STUB",
+        "stub_text": "Calls - not implemented in the native build yet.",
+        "stub_strings": {
+          "token": "calls",
+          "tab_label": "Calls",
+          "grid_label": "Calls",
+          "native_copy": "Calls - not implemented in the native build yet.",
+          "working_tree_copy": "Daftar perangkat memerlukan COM audio; untuk sekarang tombol membuka pengaturan suara Windows.",
+          "source_pointer": "src/renderer/index.html:172,462-468; src/renderer/renderer.ts:878,1458-1472",
+          "native_status": "STUB",
+          "active": false,
+          "action_count": 0
+        },
+        "stub_fingerprint": [
+          "stub|deck|tab=Deck|grid=Deck|status=STUB|active=false|copy=Deck - not implemented in the native build yet.|actions=0|working_tree=Deck belum dibangun: butuh penghubung ponsel. Tombol di bawah membuka pengaturan perangkat seluler Windows.|source=src/renderer/index.html:169,457-460; src/renderer/renderer.ts:878; src/settings/settings.ts:1048",
+          "stub|calls|tab=Calls|grid=Calls|status=STUB|active=false|copy=Calls - not implemented in the native build yet.|actions=0|working_tree=Daftar perangkat memerlukan COM audio; untuk sekarang tombol membuka pengaturan suara Windows.|source=src/renderer/index.html:172,462-468; src/renderer/renderer.ts:878,1458-1472",
+          "honesty|active_status=0|contacts=0|decks=0|calls=0|notifications=0|speaker_test_results=0|fabricated_success=0|unknown_actions=rejected"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json"
     },
