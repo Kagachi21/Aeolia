@@ -1,10 +1,24 @@
-//! Golden Matrix fixture parsing and exact-string / geometry assertions (issue #11).
+//! Golden Matrix fixture contract, probe and machine-readable reporting.
 //!
-//! The fixture is machine-readable JSON. `evaluate_all` recomputes each row's
-//! clock/date strings and geometry from its fixture inputs using the same pure
-//! modules the runtime uses, then compares against the recorded expectations.
-//! The probe is deliberately capable of failing on a wrong string, a wrong
-//! geometry outcome, or a wrong state outcome (unit tests prove all three).
+//! This is the stable content/behavior seam for every later native ticket
+//! (issues #10/#12, ADR-0004). The fixture is machine-readable JSON.
+//!
+//! Row contract (schema `aeolia.golden-matrix.v1`):
+//!   * `id`              stable unique row key (e.g. `PILL-CLOCK-001`)
+//!   * `panel`           user-visible surface under test (e.g. `Pill`)
+//!   * `source_pointer`  working-tree location that is the oracle
+//!   * `trigger`         deterministic trigger/frame description
+//!   * `fixture`         all pure inputs (clock, settings, monitor, dpi_scale)
+//!   * `expected`        exact strings, state outcome and geometry outcomes
+//!   * `probe`           how QA re-runs this row
+//!   * `evidence`        OPTIONAL advisory pointer (e.g. screenshot path);
+//!                       never compared, never a pixel gate
+//!
+//! `evaluate_all` recomputes each row's clock/date strings, state outcome and
+//! geometry from its fixture inputs using the same pure modules the runtime
+//! uses, then compares against the recorded expectations. The probe can fail
+//! on a wrong string, a wrong state outcome, a wrong geometry outcome, or a
+//! malformed fixture; unit tests prove all four with synthetic in-memory data.
 
 use crate::app_state::IslandMode;
 use crate::clock::{self, ClockSnapshot};
@@ -12,7 +26,11 @@ use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+
+/// Schema version enforced by the harness. Later contract changes must bump
+/// this value and migrate the committed fixture explicitly.
+pub const SCHEMA_VERSION: &str = "aeolia.golden-matrix.v1";
 
 #[derive(Clone, Debug, Deserialize)]
 #[allow(dead_code)]
@@ -49,6 +67,24 @@ pub struct GoldenRow {
     pub expected: RowExpected,
     #[allow(dead_code)]
     pub probe: String,
+    /// Optional advisory evidence. Absent in most rows. Never compared by the
+    /// probe: a screenshot is a pointer for human QA, not a pixel gate.
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub evidence: Option<RowEvidence>,
+}
+
+/// Advisory-only evidence attached to a row. The harness records these paths
+/// in its JSON report for traceability but never opens, compares or gates on
+/// them. A missing screenshot file is NOT a failure.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+pub struct RowEvidence {
+    /// Optional screenshot path captured by a human/QA tool.
+    #[serde(default)]
+    pub screenshot: Option<String>,
+    /// Free-form note about how/where the evidence was taken.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -147,10 +183,118 @@ impl RowResult {
     }
 }
 
-/// Parse the committed fixture.
+/// Parse a matrix from a JSON string. Used by the embedded fixture, the
+/// `--fixture` CLI override and the synthetic negative-proof tests.
+pub fn parse_matrix(json: &str) -> Result<GoldenMatrix, String> {
+    let matrix: GoldenMatrix =
+        serde_json::from_str(json).map_err(|e| format!("fixture JSON is malformed: {e}"))?;
+    if matrix.schema != SCHEMA_VERSION {
+        return Err(format!(
+            "unsupported fixture schema '{}' (expected '{SCHEMA_VERSION}')",
+            matrix.schema
+        ));
+    }
+    Ok(matrix)
+}
+
+/// The committed fixture embedded at compile time (no file I/O, no network).
+pub const EMBEDDED_FIXTURE_JSON: &str = include_str!("../fixtures/golden_matrix_pill.json");
+
+/// Parse the committed fixture (embedded at compile time, no file I/O).
 pub fn load() -> GoldenMatrix {
-    serde_json::from_str(include_str!("../fixtures/golden_matrix_pill.json"))
-        .expect("golden matrix fixture must parse")
+    parse_matrix(EMBEDDED_FIXTURE_JSON).expect("committed golden matrix fixture must parse")
+}
+
+pub fn evaluate_all(matrix: &GoldenMatrix) -> Vec<RowResult> {
+    matrix.rows.iter().map(evaluate_row).collect()
+}
+
+/// One row's machine-readable verdict.
+#[derive(Clone, Debug, Serialize)]
+pub struct RowReport {
+    pub id: String,
+    pub panel: String,
+    pub source_pointer: String,
+    pub probe: String,
+    pub passed: bool,
+    /// Exact mismatch details; empty when passed.
+    pub failures: Vec<String>,
+    /// Advisory evidence pointer, echoed for traceability only. Presence or
+    /// absence never affects `passed`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<RowEvidence>,
+}
+
+/// Whole-run machine-readable verdict. `ok` is the gate: false on any row
+/// mismatch, malformed fixture or unsupported schema.
+#[derive(Clone, Debug, Serialize)]
+pub struct MatrixReport {
+    pub schema: String,
+    /// `"embedded"` for the committed fixture, or the override path.
+    pub fixture: String,
+    pub total_rows: usize,
+    pub passed_rows: usize,
+    pub failed_rows: usize,
+    pub ok: bool,
+    pub rows: Vec<RowReport>,
+    /// Set only when the fixture could not be parsed; `ok` is then false.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Build a report from a parsed matrix.
+pub fn report(matrix: &GoldenMatrix, fixture_label: &str) -> MatrixReport {
+    let results = evaluate_all(matrix);
+    let rows: Vec<RowReport> = matrix
+        .rows
+        .iter()
+        .zip(results.iter())
+        .map(|(row, result)| RowReport {
+            id: result.id.clone(),
+            panel: row.panel.clone(),
+            source_pointer: row.source_pointer.clone(),
+            probe: row.probe.clone(),
+            passed: result.passed(),
+            failures: result.failures.clone(),
+            evidence: row.evidence.clone(),
+        })
+        .collect();
+    let passed_rows = rows.iter().filter(|r| r.passed).count();
+    let failed_rows = rows.len() - passed_rows;
+    MatrixReport {
+        schema: matrix.schema.clone(),
+        fixture: fixture_label.to_string(),
+        total_rows: rows.len(),
+        passed_rows,
+        failed_rows,
+        ok: failed_rows == 0 && rows.iter().all(|r| r.failures.is_empty()),
+        rows,
+        error: None,
+    }
+}
+
+/// Build a report from raw fixture JSON. A malformed fixture or unsupported
+/// schema produces `ok: false` with an `error` instead of panicking, so the CLI
+/// can still emit machine-readable results and exit nonzero.
+pub fn report_from_json(json: &str, fixture_label: &str) -> MatrixReport {
+    match parse_matrix(json) {
+        Ok(matrix) => report(&matrix, fixture_label),
+        Err(error) => MatrixReport {
+            schema: SCHEMA_VERSION.to_string(),
+            fixture: fixture_label.to_string(),
+            total_rows: 0,
+            passed_rows: 0,
+            failed_rows: 0,
+            ok: false,
+            rows: Vec::new(),
+            error: Some(error),
+        },
+    }
+}
+
+/// Serialize a report as pretty JSON.
+pub fn to_json(report: &MatrixReport) -> String {
+    serde_json::to_string_pretty(report).expect("MatrixReport must serialize")
 }
 
 /// Recompute and assert one row.
@@ -221,19 +365,68 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     RowResult { id: row.id.clone(), failures }
 }
 
-pub fn evaluate_all(matrix: &GoldenMatrix) -> Vec<RowResult> {
-    matrix.rows.iter().map(evaluate_row).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Synthetic, self-contained fixture used by negative proofs. It never
+    /// touches the committed production rows: every test mutates its own
+    /// in-memory copy.
+    fn synthetic_fixture_json() -> String {
+        r#"{
+          "schema": "aeolia.golden-matrix.v1",
+          "description": "Synthetic in-memory fixture for issue #12 negative self-proof.",
+          "source_of_truth": {
+            "clock_and_date": "synthetic",
+            "geometry": "synthetic",
+            "locale_gap": "synthetic"
+          },
+          "rows": [
+            {
+              "id": "SYNTHETIC-001",
+              "panel": "Pill",
+              "source_pointer": "synthetic://row-contract",
+              "trigger": "synthetic fixed frame",
+              "fixture": {
+                "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
+                "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
+                "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+                "dpi_scale": 1.0
+              },
+              "expected": {
+                "clock_text": "09:41",
+                "date_text": "21 Nov",
+                "mode": "Pill",
+                "click_through": false,
+                "egui": "SKIPPED",
+                "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+                "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 }
+              },
+              "probe": "cargo run -- --matrix --fixture <synthetic.json>",
+              "evidence": {
+                "screenshot": "evidence/SYNTHETIC-001.png",
+                "note": "Advisory pointer only; path need not exist and is never compared."
+              }
+            }
+          ]
+        }"#
+        .to_string()
+    }
+
+    fn synthetic_row() -> GoldenRow {
+        parse_matrix(&synthetic_fixture_json())
+            .expect("synthetic fixture must parse")
+            .rows
+            .remove(0)
+    }
+
     #[test]
     fn golden_fixture_parses_with_expected_schema_and_rows() {
         let matrix = load();
-        assert_eq!(matrix.schema, "aeolia.golden-matrix.pill.v1");
+        assert_eq!(matrix.schema, SCHEMA_VERSION);
         assert!(matrix.rows.len() >= 4);
+        // Existing PILL-CLOCK rows remain compatible after the schema bump.
+        assert_eq!(matrix.rows[0].id, "PILL-CLOCK-001");
     }
 
     #[test]
@@ -248,32 +441,73 @@ mod tests {
                 result.failures
             );
         }
+        let report = report(&matrix, "embedded");
+        assert!(report.ok);
+        assert_eq!(report.total_rows, matrix.rows.len());
+        assert_eq!(report.failed_rows, 0);
     }
 
     #[test]
     fn golden_probe_detects_a_wrong_string() {
-        let mut matrix = load();
-        matrix.rows[0].expected.clock_text = "99:99".to_string();
-        let results = evaluate_all(&matrix);
-        assert!(!results[0].passed());
-        assert!(results[0].failures.iter().any(|f| f.contains("clock_text")));
+        let mut row = synthetic_row();
+        row.expected.clock_text = "99:99".to_string();
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("clock_text")));
     }
 
     #[test]
     fn golden_probe_detects_a_wrong_geometry_outcome() {
-        let mut matrix = load();
-        matrix.rows[0].expected.logical_rect.x += 1;
-        let results = evaluate_all(&matrix);
-        assert!(!results[0].passed());
-        assert!(results[0].failures.iter().any(|f| f.contains("logical_rect")));
+        let mut row = synthetic_row();
+        row.expected.logical_rect.x += 1;
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("logical_rect")));
     }
 
     #[test]
     fn golden_probe_detects_a_wrong_state_outcome() {
-        let mut matrix = load();
-        matrix.rows[0].expected.click_through = true; // Pill must be non-click-through
-        let results = evaluate_all(&matrix);
-        assert!(!results[0].passed());
-        assert!(results[0].failures.iter().any(|f| f.contains("click_through")));
+        let mut row = synthetic_row();
+        row.expected.click_through = true; // Pill must be non-click-through
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("click_through")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_malformed_fixture() {
+        let report = report_from_json("{ this is not JSON", "synthetic-malformed");
+        assert!(!report.ok);
+        assert!(report.error.as_deref().unwrap_or("").contains("malformed"));
+        assert!(report.rows.is_empty());
+    }
+
+    #[test]
+    fn golden_probe_rejects_an_unsupported_schema() {
+        let json = synthetic_fixture_json().replace(
+            "\"schema\": \"aeolia.golden-matrix.v1\"",
+            "\"schema\": \"aeolia.golden-matrix.pill.v1\"",
+        );
+        let report = report_from_json(&json, "synthetic-old-schema");
+        assert!(!report.ok);
+        assert!(report.error.as_deref().unwrap_or("").contains("schema"));
+    }
+
+    #[test]
+    fn golden_report_is_machine_readable_and_evidence_is_advisory_only() {
+        let matrix = parse_matrix(&synthetic_fixture_json()).unwrap();
+        let report = report(&matrix, "synthetic://in-memory");
+        assert!(report.ok);
+        assert_eq!(report.total_rows, 1);
+        assert_eq!(report.passed_rows, 1);
+        let row = &report.rows[0];
+        assert!(row.passed);
+        assert!(row.failures.is_empty());
+        // The screenshot pointer is echoed for traceability but is not a gate.
+        assert!(row.evidence.as_ref().unwrap().screenshot.is_some());
+        let json = to_json(&report);
+        assert!(json.contains("\"ok\": true"));
+        assert!(json.contains("\"passed\": true"));
+        assert!(json.contains("evidence/SYNTHETIC-001.png"));
     }
 }

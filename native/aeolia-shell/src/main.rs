@@ -1,10 +1,16 @@
-//! Native shell and clock Pill (issue #11).
+//! Native shell and clock Pill (issues #11/#12).
 //!
-//!   cargo run -- --self-test [--frames N]   # deterministic, no visible window
+//!   cargo run -- --self-test [--frames N]   # deterministic Pill self-test
+//!   cargo run -- --matrix                    # pure Golden Matrix probe, no window
+//!   cargo run -- --matrix --json             # machine-readable report on stdout
+//!   cargo run -- --matrix --json-out <path>  # machine-readable report to file
+//!   cargo run -- --matrix --fixture <path>   # probe an alternate fixture
 //!   cargo run                                # live Pill with a message loop
 //!
 //! No Electron, WebView2, or Tauri runtime is linked or started. One process
 //! owns one AppState; the render host receives immutable frame snapshots.
+//! The `--matrix` path touches no Win32/GPU/network resource: it evaluates the
+//! fixture against the same pure modules and exits nonzero on any mismatch.
 
 mod app_state;
 mod clock;
@@ -274,18 +280,96 @@ fn run_interactive() -> i32 {
     0
 }
 
-fn main() {
-    print_banner();
-    let args: Vec<String> = env::args().skip(1).collect();
-    let self_test_flag = args.iter().any(|a| a == "--self-test");
-    let frames = args
-        .iter()
-        .position(|a| a == "--frames")
+fn arg_value(args: &[String], flag: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == flag)
         .and_then(|i| args.get(i + 1))
-        .and_then(|s| s.parse::<u32>().ok())
-        .unwrap_or(4)
-        .max(1);
-    let code = if self_test_flag { self_test(frames) } else { run_interactive() };
+        .cloned()
+}
+
+/// Emit a report in the requested machine-readable / human form. Returns false
+/// if a requested file could not be written. With `--json`, stdout is kept
+/// pure JSON: status chatter goes to stderr instead.
+fn emit_report(report: &golden::MatrixReport, args: &[String]) -> bool {
+    let json_requested = args.iter().any(|a| a == "--json");
+    let mut ok = true;
+    if let Some(path) = arg_value(args, "--json-out") {
+        match std::fs::write(&path, golden::to_json(report)) {
+            Ok(_) => eprintln!("[golden] JSON report written to {path}"),
+            Err(e) => {
+                eprintln!("[golden] cannot write JSON report to {path}: {e}");
+                ok = false;
+            }
+        }
+    }
+    if json_requested {
+        println!("{}", golden::to_json(report));
+    } else {
+        println!(
+            "[golden] schema={} fixture={} rows={} passed={} failed={} ok={}",
+            report.schema, report.fixture, report.total_rows, report.passed_rows,
+            report.failed_rows, report.ok
+        );
+        if let Some(e) = &report.error {
+            eprintln!("[golden] error: {e}");
+        }
+        for row in &report.rows {
+            if row.passed {
+                println!("[golden] PASS {}", row.id);
+            } else {
+                eprintln!("[golden] FAIL {} | {:?}", row.id, row.failures);
+            }
+        }
+    }
+    ok
+}
+
+/// Pure Golden Matrix probe (issue #12). No HWND, no render host, no network.
+/// Loads the committed fixture (or `--fixture <path>`), evaluates every row
+/// against the pure native modules and exits nonzero on any mismatch or
+/// malformed fixture.
+fn matrix_probe(args: &[String]) -> i32 {
+    let fixture_path = arg_value(args, "--fixture");
+    let json = match &fixture_path {
+        Some(path) => match std::fs::read_to_string(path) {
+            Ok(s) => s,
+            Err(e) => {
+                let mut report = golden::report_from_json("", &format!("{path} (unreadable)"));
+                report.error = Some(format!("cannot read fixture '{path}': {e}"));
+                let _ = emit_report(&report, args);
+                return 1;
+            }
+        },
+        None => golden::EMBEDDED_FIXTURE_JSON.to_string(),
+    };
+    let label = fixture_path.unwrap_or_else(|| "embedded".to_string());
+    let report = golden::report_from_json(&json, &label);
+    let emitted = emit_report(&report, args);
+    if !emitted || !report.ok { 1 } else { 0 }
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let matrix_mode = args.iter().any(|a| {
+        matches!(a.as_str(), "--matrix" | "--json" | "--json-out" | "--fixture")
+    });
+    // Keep stdout clean for machine-readable consumers.
+    if !matrix_mode {
+        print_banner();
+    }
+    let code = if matrix_mode {
+        matrix_probe(&args)
+    } else {
+        let self_test_flag = args.iter().any(|a| a == "--self-test");
+        let frames = args
+            .iter()
+            .position(|a| a == "--frames")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(4)
+            .max(1);
+        if self_test_flag { self_test(frames) } else { run_interactive() }
+    };
     if code != 0 {
         std::process::exit(code);
     }

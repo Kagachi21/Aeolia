@@ -7,17 +7,27 @@ visible window.
 
 ## Run commands
 
-From `D:/Project/Aeolia/_worktrees/ticket-11-native-shell/native/aeolia-shell`
-(Rust is at `C:/Users/Lycaon/.cargo/bin`; prefix `export PATH="/c/Users/Lycaon/.cargo/bin:$PATH"`
+From the `native/aeolia-shell` directory of this worktree
+(Rust is normally at `C:/Users/Lycaon/.cargo/bin`; prefix `export PATH="/c/Users/Lycaon/.cargo/bin:$PATH"`
 if `cargo` is not on PATH):
 
 ```bash
 cargo build                       # runs the shader adapter + hash gate
-cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix)
+cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix + negative proofs)
 cargo run -- --self-test          # deterministic Pill self-test; exits 0 on success
 cargo run -- --self-test --frames 2
+cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/network
+cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
+cargo run -- --matrix --json-out target/golden-matrix.json
+cargo run -- --matrix --fixture /abs/path/to/fixture.json --json
 cargo run                         # live Pill: visible topmost HWND, 1 s clock timer, message loop
 ```
+
+The `--matrix` path is the reusable gate for later tickets: it loads the
+fixture, recomputes every row with the same pure modules the runtime uses and
+exits nonzero on any mismatch, malformed fixture or unsupported schema. It
+never creates a window, device or network request. `cargo test` still runs the
+same assertions in-process, including the negative proofs.
 
 No Electron, WebView2, or Tauri crate is a dependency. The interactive path is
 a plain Win32 `GetMessageW` loop; it can be closed by the window close button.
@@ -54,11 +64,95 @@ CI/QA should use `--self-test`.
 7. **Shader adapter.** `build.rs` validates the three supplied source hashes,
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
-8. **Golden Matrix.** `fixtures/golden_matrix_pill.json` holds four rows with
-   exact strings, geometry outcomes and state outcomes. `src/golden.rs`
-   recomputes them with the same pure modules; unit tests prove the probe fails
-   on a wrong string, wrong geometry, or wrong state outcome. The self-test
-   prints every row.
+8. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
+   holds the four PILL-CLOCK rows under the generalized v1 row contract.
+   `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
+   a machine-readable verdict and `cargo test` proves the probe fails on a
+   wrong string, wrong state, wrong geometry or malformed fixture. Screenshot
+   evidence is advisory only.
+
+## Golden Matrix contract (`aeolia.golden-matrix.v1`)
+
+The fixture is the single evidence seam for Native Content Parity (issue #10,
+ADR-0004). It is pure JSON: no live network, no wall-clock, no GPU. The schema
+string is enforced by `src/golden.rs`; an unknown schema is a hard failure.
+
+### Row fields
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Stable unique key, e.g. `PILL-CLOCK-001`. Never reuse an id for different behavior. |
+| `panel` | yes | User-visible surface under test, e.g. `Pill`, `Expanded/Controls`. |
+| `source_pointer` | yes | Working-tree location that is the oracle (`file:line`). Existing probe results are prior art: cross-check them, do not copy blindly. |
+| `trigger` | yes | Deterministic trigger/frame description (fixed clock, settings, monitor, DPI). |
+| `fixture` | yes | Pure inputs: `clock`, `settings`, `monitor`, `dpi_scale`. |
+| `expected` | yes | Exact `clock_text`/`date_text`, `mode`, `click_through`, `egui`, `logical_rect`, `physical_rect`. |
+| `probe` | yes | Command QA runs for this row. |
+| `evidence` | no | Advisory pointer (`screenshot`, `note`). Never compared; a missing file is not a failure. |
+
+Top-level `source_of_truth` records the oracle files for strings, geometry and
+the locale gap. The four migrated `PILL-CLOCK-*` rows keep their original ids,
+fixtures and expectations, so existing evidence stays comparable.
+
+### Adding rows in a later ticket
+
+1. Keep schema `aeolia.golden-matrix.v1` unless the row shape itself changes;
+   if it does, bump the schema and migrate every row explicitly.
+2. Append a row with a new stable `id` and the exact working-tree text in
+   `expected`. Derive values from the source pointer, not from probe output.
+3. Make `fixture` fully deterministic (fixed clock, monitor and DPI). No live
+   service or wall-clock may decide the result.
+4. Run `cargo test` and `cargo run -- --matrix --json`. The report must show
+   `ok: true` and `failed_rows: 0`.
+5. For a negative check use `--fixture` with a synthetic file in a temp dir;
+   never edit committed rows to fake a failure.
+
+### Machine-readable output
+
+`--json` writes one JSON object to stdout; `--json-out <path>` writes the same
+object to a file. With `--json`, stdout contains only JSON (status chatter goes
+to stderr). Shape:
+
+```json
+{
+  "schema": "aeolia.golden-matrix.v1",
+  "fixture": "embedded",
+  "total_rows": 4,
+  "passed_rows": 4,
+  "failed_rows": 0,
+  "ok": true,
+  "rows": [
+    {
+      "id": "PILL-CLOCK-001",
+      "panel": "Pill",
+      "source_pointer": "src/renderer/renderer.ts:305-312",
+      "probe": "cargo test golden_matrix_rows_pass",
+      "passed": true,
+      "failures": [],
+      "evidence": { "screenshot": "evidence/PILL-CLOCK-001.png", "note": "advisory" }
+    }
+  ]
+}
+```
+
+`ok` is the gate. It is false on any row mismatch, unreadable/malformed fixture
+or unsupported schema; in a parse-error case `error` is set and `rows` is
+empty. The CLI exits `1` then, and `0` only when `ok` is true.
+
+### Evidence is advisory, not a pixel gate
+
+`evidence.screenshot` may point to a capture produced by a human/QA tool. The
+harness echoes it into the JSON report for traceability but never opens,
+decodes, compares or gates on the image. A path that does not exist is fine.
+Pixel/visual parity remains out of scope (ADR-0004); anti-slop/UI findings stay
+advisory unless they change recorded content or behavior.
+
+### Negative self-proof
+
+`cargo test` includes synthetic in-memory fixtures that deliberately break one
+thing at a time: wrong string, wrong state outcome, wrong geometry outcome,
+malformed JSON and unsupported schema. Each test asserts the failing field is
+named in the failure detail; none mutates a production row.
 
 ## Self-test log highlights (this machine, 2026-11-21)
 
@@ -118,12 +212,12 @@ native/aeolia-shell/
   Cargo.toml                 pinned deps (egui 0.35.0, egui-directx11 0.13.0, windows 0.62.2)
   build.rs                   hash gate + HLSL adapter + fxc DXBC compilation
   generated/                 committed generated HLSL + SOURCE_HASHES.txt (build artifacts)
-  fixtures/                  golden_matrix_pill.json (machine-readable expected rows)
-  src/main.rs                CLI, self-test orchestration, live message loop
+  fixtures/                  golden_matrix_pill.json (aeolia.golden-matrix.v1 rows)
+  src/main.rs                CLI (--self-test, --matrix/--json/--json-out/--fixture), self-test, live loop
   src/app_state.rs           canonical AppState + immutable FrameSnapshot
   src/geometry.rs            pure logical/physical geometry + monitor clamp
   src/clock.rs               exact clock/date strings + id-ID month table
   src/shell.rs               Win32 HWND / DPI / monitor / topmost / click-through
   src/host.rs                shared D3D11 + D2D/DW + egui render host
-  src/golden.rs              Golden Matrix parsing + exact-string/geometry probe
+  src/golden.rs              Golden Matrix v1 contract, probe, JSON report + negative proofs
 ```
