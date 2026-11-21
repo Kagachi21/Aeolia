@@ -7,7 +7,7 @@
 
 use crate::app_state::{FrameSnapshot, InputEvent, Intent};
 use crate::panels::{self, PanelId};
-use crate::settings::{page_stub, SettingIntent, SettingsPage};
+use crate::settings::{SettingIntent, SettingsPage};
 
 pub struct UiResult {
     /// Clicks the user made this frame, in order.
@@ -252,8 +252,9 @@ fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
 
 /// Draw the native Settings surface from an immutable snapshot. Every control
 /// emits an intent; nothing here writes canonical state. Content is the exact
-/// working-tree copy for General/Appearance (native content parity, not pixel
-/// parity); the other ten pages are honest stubs with a clear #15 seam.
+/// working-tree copy for all twelve pages (#15, native content parity, not
+/// pixel parity). OS-capability gaps carry an explicit honest value and no
+/// action, so the surface never pretends an unsupported control succeeded.
 fn draw_settings(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
     let s = &snapshot.settings;
     ui.horizontal(|ui| {
@@ -274,19 +275,11 @@ fn draw_settings(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<
                 if ui.selectable_label(active, entry.token).clicked() {
                     intents.push(Intent::Setting(SettingIntent::SelectPage(page)));
                 }
-                if !entry.implemented {
-                    ui.small("(stub)");
-                }
             }
             ui.small(s.footer);
         });
         ui.separator();
         ui.vertical(|ui| {
-            if !s.active_page.implemented() {
-                ui.heading(s.active_page.token());
-                ui.label(page_stub(s.active_page));
-                return;
-            }
             let content = s.active_page_content();
             let mut last_section = "";
             for row in &content.rows {
@@ -304,13 +297,13 @@ fn draw_settings(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<
                     if !row.value.is_empty() {
                         ui.label(&row.value);
                     }
-                    // Geometry-critical controls are directly editable; the
-                    // rest expose their working-tree copy and current state.
+                    // Every actionable row has a real control: activating it
+                    // emits a SettingIntent that only AppState::apply mutates.
+                    // Geometry keys re-apply immediately; all others update
+                    // canonical state and are persisted by the host adapter.
                     if let Some(action) = &row.action {
-                        if matches!(row.control, "toggle" | "segment" | "choice") {
-                            if ui.small_button("set").clicked() {
-                                intents.push(Intent::Setting(action.clone()));
-                            }
+                        if ui.small_button("set").clicked() {
+                            intents.push(Intent::Setting(action.clone()));
                         }
                     }
                 });

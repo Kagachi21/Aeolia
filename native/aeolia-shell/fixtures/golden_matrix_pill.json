@@ -13,9 +13,27 @@
       "source_pointer": "src/renderer/renderer.ts:305-312",
       "trigger": "self-test frame 1; fixed local time 2026-11-21 09:41; default settings on a 1920x1080 primary monitor at 100% DPI",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0
       },
       "expected": {
@@ -24,8 +42,18 @@
         "mode": "Pill",
         "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 }
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
       "evidence": {
@@ -39,9 +67,27 @@
       "source_pointer": "src/renderer/renderer.ts:312 (unpadded day + id-ID month)",
       "trigger": "self-test frame 2; fixed local time 2026-05-05 00:05; left anchor, notched style, zero edge margin",
       "fixture": {
-        "clock": { "year": 2026, "month": 5, "day": 5, "hour": 0, "minute": 5 },
-        "settings": { "position": "left", "style": "notched", "scale": "100", "edge_margin": 0, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 5,
+          "day": 5,
+          "hour": 0,
+          "minute": 5
+        },
+        "settings": {
+          "position": "left",
+          "style": "notched",
+          "scale": "100",
+          "edge_margin": 0,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0
       },
       "expected": {
@@ -50,8 +96,18 @@
         "mode": "Pill",
         "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 0, "y": 0, "width": 150, "height": 36 },
-        "physical_rect": { "x": 0, "y": 0, "width": 150, "height": 36 }
+        "logical_rect": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 36
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -61,9 +117,27 @@
       "source_pointer": "src-tauri/src/geometry.rs:104-120 (right anchor)",
       "trigger": "self-test frame 3; fixed local time 2026-08-17 23:59; right anchor at 130% scale (150x36 default scales to 195x47)",
       "fixture": {
-        "clock": { "year": 2026, "month": 8, "day": 17, "hour": 23, "minute": 59 },
-        "settings": { "position": "right", "style": "dynamic", "scale": "130", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 8,
+          "day": 17,
+          "hour": 23,
+          "minute": 59
+        },
+        "settings": {
+          "position": "right",
+          "style": "dynamic",
+          "scale": "130",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0
       },
       "expected": {
@@ -72,8 +146,18 @@
         "mode": "Pill",
         "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 1721, "y": 4, "width": 195, "height": 47 },
-        "physical_rect": { "x": 1721, "y": 4, "width": 195, "height": 47 }
+        "logical_rect": {
+          "x": 1721,
+          "y": 4,
+          "width": 195,
+          "height": 47
+        },
+        "physical_rect": {
+          "x": 1721,
+          "y": 4,
+          "width": 195,
+          "height": 47
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -83,9 +167,27 @@
       "source_pointer": "src-tauri/src/geometry.rs:141-151 (logical -> physical), :23-27 (auto scale clamp)",
       "trigger": "self-test frame 4; fixed local time 2026-10-01 12:00; 1366x768 monitor at 125% DPI; auto scale clamps to 75%",
       "fixture": {
-        "clock": { "year": 2026, "month": 10, "day": 1, "hour": 12, "minute": 0 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1366, "height": 768 },
+        "clock": {
+          "year": 2026,
+          "month": 10,
+          "day": 1,
+          "hour": 12,
+          "minute": 0
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1366,
+          "height": 768
+        },
         "dpi_scale": 1.25
       },
       "expected": {
@@ -94,8 +196,18 @@
         "mode": "Pill",
         "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 626, "y": 4, "width": 113, "height": 27 },
-        "physical_rect": { "x": 783, "y": 5, "width": 141, "height": 34 }
+        "logical_rect": {
+          "x": 626,
+          "y": 4,
+          "width": 113,
+          "height": 27
+        },
+        "physical_rect": {
+          "x": 783,
+          "y": 5,
+          "width": 141,
+          "height": 34
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -105,11 +217,33 @@
       "source_pointer": "src/renderer/renderer.ts:178-191,1017-1023; src/main/island.ts:103-109; src/main/settings.ts:119-126",
       "trigger": "fixed 2026-11-21 09:41; Pill click opens Expanded Mode; default 1920x1080 @ 100% DPI; measured Web stub content 54 px + tab strip 28 + padding 10 = 92",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open"] }
+        "interaction": {
+          "intents": [
+            "Open"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -117,14 +251,36 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
         "active_tab": "web",
         "persisted_last_tab": "web",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED"
+        ],
         "panel_status": "STUB",
-        "tab_strip_labels": ["Web", "Notifikasi", "Shelf", "Clipboard", "Music", "Today", "Controls", "Semua panel", "Settings"]
+        "tab_strip_labels": [
+          "Web",
+          "Notifikasi",
+          "Shelf",
+          "Clipboard",
+          "Music",
+          "Today",
+          "Controls",
+          "Semua panel",
+          "Settings"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
       "evidence": {
@@ -137,11 +293,34 @@
       "source_pointer": "src/main/island.ts:164-190; src/main/main.ts:206-215,461-468; src/renderer/renderer.ts:1017-1023",
       "trigger": "fixed clock; Pill click opens, close/Escape/outside click returns to Pill; persisted lastTab survives the return",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "Close"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "Close"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -149,10 +328,23 @@
         "mode": "Pill",
         "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "persisted_last_tab": "web",
-        "egui_sequence": ["MOUNTED", "SKIPPED"]
+        "egui_sequence": [
+          "MOUNTED",
+          "SKIPPED"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -162,11 +354,35 @@
       "source_pointer": "docs/adr/0007-clickthrough-and-geometry-oracle.md; ADR-0005 frame order; src/main/main.ts:356-368",
       "trigger": "fixed clock; sequence Open(click) -> Close -> Open(hover-timer) proves egui is fed input/drawn only while Expanded; Pill always SKIPPED",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "Close", "Open(hover)"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "Close",
+            "Open(hover)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -174,10 +390,24 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
         "open_source": "hover-timer",
-        "egui_sequence": ["MOUNTED", "SKIPPED", "MOUNTED"]
+        "egui_sequence": [
+          "MOUNTED",
+          "SKIPPED",
+          "MOUNTED"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -187,11 +417,34 @@
       "source_pointer": "src/renderer/renderer.ts:1017-1023,897-974; src/renderer/index.html:129-140",
       "trigger": "fixed clock; tab strip click switches to Today; measured Today content 6*16 calendar + 6*18 text + 28 tab strip + 10 padding = 242",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(today)"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(today)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -199,12 +452,25 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "active_tab": "today",
         "persisted_last_tab": "today",
         "panel_status": "IMPLEMENTED",
-        "egui_sequence": ["MOUNTED", "MOUNTED"]
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -214,11 +480,34 @@
       "source_pointer": "src/renderer/renderer.ts:1260-1299 (renderPanels); src/renderer/index.html:127-186",
       "trigger": "fixed clock; grid tile switches to All-panels and lists every registered panel; pinned grid is not persisted as lastTab",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(panels)"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(panels)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -226,12 +515,38 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 182 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 182 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 182
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 182
+        },
         "active_tab": "panels",
         "persisted_last_tab": "web",
         "panel_status": "IMPLEMENTED",
-        "grid_labels": ["Web", "Notifications", "Shelf", "Clipboard", "Music", "Today", "Sholat", "Timer", "Reminders", "Water", "Capture", "Controls", "Deck", "Calls", "Settings"]
+        "grid_labels": [
+          "Web",
+          "Notifications",
+          "Shelf",
+          "Clipboard",
+          "Music",
+          "Today",
+          "Sholat",
+          "Timer",
+          "Reminders",
+          "Water",
+          "Capture",
+          "Controls",
+          "Deck",
+          "Calls",
+          "Settings"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -241,11 +556,36 @@
       "source_pointer": "src/main/store.ts:35,127; src/renderer/renderer.ts:1017-1023,1349; src/settings/settings.ts:135 (openAction 'Last tab')",
       "trigger": "fixed clock; Today selected, Expanded closed, then reopened; lastTab restored to Today",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(today)", "Close", "Open"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(today)",
+            "Close",
+            "Open"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -253,12 +593,27 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "active_tab": "today",
         "persisted_last_tab": "today",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "SKIPPED", "MOUNTED"]
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "SKIPPED",
+          "MOUNTED"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -268,11 +623,34 @@
       "source_pointer": "src/renderer/index.html:280-305; src/renderer/panels.ts:5-89,780-810; src/renderer/renderer.ts:1301-1319; src/main/settings.ts:182,184",
       "trigger": "fixed 2026-11-21 09:41; Today panel; no tasks; weatherEnabled=false and calendarIcalUrl='' so weather/next event are honestly empty; national fixed holidays only",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(today)"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(today)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -280,8 +658,18 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "active_tab": "today",
         "today_strings": {
           "cal_date": "Sab, 21 November 2026",
@@ -303,11 +691,35 @@
       "source_pointer": "docs/adr/0002-native-content-parity.md; docs/adr/0004-native-content-parity-evidence.md; issue #13 AC 6",
       "trigger": "fixed clock; unimplemented Web panel selected from the All-panels grid; stub copy must not pretend the panel works",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(panels)", "SelectTab(web)"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(panels)",
+            "SelectTab(web)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -315,8 +727,18 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 92 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 92
+        },
         "active_tab": "web",
         "persisted_last_tab": "web",
         "panel_status": "STUB",
@@ -330,11 +752,36 @@
       "source_pointer": "src/renderer/renderer.ts:1010-1016; src/settings/settings.ts:6-7; docs/adr/0005-native-runtime-boundaries.md",
       "trigger": "fixed 2026-11-21 09:41; Pill click opens Expanded, Settings gear routes to the native Settings surface inside the same process; default settings on 1920x1080 @ 100% DPI; Settings content 204 + tab strip 28 + padding 10 = 242",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "OpenSettings"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "OpenSettings"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -342,12 +789,25 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "settings_open": true,
         "settings_page": "General",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED"]
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     },
@@ -357,11 +817,35 @@
       "source_pointer": "src/settings/settings.ts:745-755; src/settings/settings.html:10-27; src/main/settings.ts:113-147",
       "trigger": "fixed clock; deterministic Settings route; General is the default page; exact shell strings, 12-page registry and every General label/description/default control state",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["OpenSettings"] }
+        "interaction": {
+          "intents": [
+            "OpenSettings"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -369,24 +853,76 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "settings_open": true,
         "settings_page": "General",
-        "settings_shell": { "brand": "Aeolia", "search_placeholder": "Cari pengaturan", "footer": "Aeolia Island 1.2.5", "header": "Settings", "close_label": "Tutup" },
+        "settings_shell": {
+          "brand": "Aeolia",
+          "search_placeholder": "Cari pengaturan",
+          "footer": "Aeolia Island 1.2.5",
+          "header": "Settings",
+          "close_label": "Tutup"
+        },
         "settings_pages": [
-          { "token": "General", "implemented": true },
-          { "token": "Appearance", "implemented": true },
-          { "token": "Robot", "implemented": false },
-          { "token": "Island", "implemented": false },
-          { "token": "Panels", "implemented": false },
-          { "token": "Keys", "implemented": false },
-          { "token": "Music", "implemented": false },
-          { "token": "Meetings", "implemented": false },
-          { "token": "Calendar", "implemented": false },
-          { "token": "Worship", "implemented": false },
-          { "token": "Capture", "implemented": false },
-          { "token": "About", "implemented": false }
+          {
+            "token": "General",
+            "implemented": true
+          },
+          {
+            "token": "Appearance",
+            "implemented": true
+          },
+          {
+            "token": "Robot",
+            "implemented": true
+          },
+          {
+            "token": "Island",
+            "implemented": true
+          },
+          {
+            "token": "Panels",
+            "implemented": true
+          },
+          {
+            "token": "Keys",
+            "implemented": true
+          },
+          {
+            "token": "Music",
+            "implemented": true
+          },
+          {
+            "token": "Meetings",
+            "implemented": true
+          },
+          {
+            "token": "Calendar",
+            "implemented": true
+          },
+          {
+            "token": "Worship",
+            "implemented": true
+          },
+          {
+            "token": "Capture",
+            "implemented": true
+          },
+          {
+            "token": "About",
+            "implemented": true
+          }
         ],
         "settings_general": [
           "page|General",
@@ -408,11 +944,36 @@
       "source_pointer": "src/settings/settings.ts:756-885; src/settings/settings.ts:9-15; src/main/settings.ts:132-147",
       "trigger": "fixed clock; Settings route then Appearance page; exact page strings and default control states (Dynamic, Black, glass row hidden for a non-glass surface, Clock + Robot, Medium card, Auto 100% on 1920px)",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["OpenSettings", "SettingsPage(Appearance)"] }
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Appearance)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -420,8 +981,18 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 242 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
         "settings_open": true,
         "settings_page": "Appearance",
         "settings_appearance": [
@@ -495,11 +1066,37 @@
       "source_pointer": "src/settings/settings.ts:795-801; src/main/settings.ts:126,252; src/main/bounds.ts:77-140; docs/adr/0007-clickthrough-and-geometry-oracle.md",
       "trigger": "fixed clock; Settings open on Appearance then cardWidth set to Extra 520; Expanded bounds must re-anchor from 360 to 520 immediately (no restart), Pill keeps 150x36 and stays non-click-through",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["OpenSettings", "SettingsPage(Appearance)", "SetCardWidth(520)"] }
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Appearance)",
+            "SetCardWidth(520)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -507,11 +1104,24 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 700, "y": 4, "width": 520, "height": 242 },
-        "physical_rect": { "x": 700, "y": 4, "width": 520, "height": 242 },
+        "logical_rect": {
+          "x": 700,
+          "y": 4,
+          "width": 520,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 700,
+          "y": 4,
+          "width": 520,
+          "height": 242
+        },
         "settings_open": true,
         "settings_page": "Appearance",
-        "core_expect": { "card_width": 520, "island_scale": "auto" }
+        "core_expect": {
+          "card_width": 520,
+          "island_scale": "auto"
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     },
@@ -521,11 +1131,38 @@
       "source_pointer": "src/main/settings.ts:229-369; src/settings/settings.ts:117-119,795-801,920-922",
       "trigger": "fixed clock; Settings open then cardWidth 420, Position Left and animationMs 400 applied; JSON save/load round-trip through the same pure serializer the file store uses (in-memory, no HOME write); left anchor x=4 and reloaded values must match",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["OpenSettings", "SetCardWidth(420)", "SetPosition(left)", "SetAnimationMs(400)"] }
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SetCardWidth(420)",
+            "SetPosition(left)",
+            "SetAnimationMs(400)"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -533,12 +1170,966 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 4, "y": 4, "width": 420, "height": 242 },
-        "physical_rect": { "x": 4, "y": 4, "width": 420, "height": 242 },
+        "logical_rect": {
+          "x": 4,
+          "y": 4,
+          "width": 420,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 4,
+          "y": 4,
+          "width": 420,
+          "height": 242
+        },
         "settings_open": true,
         "settings_page": "General",
-        "core_expect": { "card_width": 420, "island_position": "left", "animation_ms": 400, "edge_margin": 4 },
-        "persist_round_trip": { "card_width": 420, "island_position": "left", "animation_ms": 400, "island_scale": "auto" }
+        "core_expect": {
+          "card_width": 420,
+          "island_position": "left",
+          "animation_ms": 400,
+          "edge_margin": 4
+        },
+        "persist_round_trip": {
+          "card_width": 420,
+          "island_position": "left",
+          "animation_ms": 400,
+          "island_scale": "auto"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-ROBOT-006",
+      "panel": "Settings/Robot",
+      "source_pointer": "src/settings/settings.ts:885-900; src/main/settings.ts:49-58,154-165,206-213,259-269",
+      "trigger": "fixed clock; Settings -> Robot; exact preview, eye colour swatches, accessories, movement and behaviour strings; SetText(robotEyeColor,#b48cff) changes the selected swatch",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Robot)",
+            "SetText(robotEyeColor,#b48cff)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Robot",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Robot",
+          "lines": [
+            "page|Robot",
+            "section|Preview",
+            "Preview|Preview||preview|live",
+            "section|Eye colour",
+            "Eye colour|Eye colour|Warna mata kucing. Tanpa pilihan khusus, mata memakai warna identik kucing, bukan aksen island.|swatches|#b48cff",
+            "Eye colour|#46e0dc||swatch|off",
+            "Eye colour|#6ea8ff||swatch|off",
+            "Eye colour|#b48cff||swatch|on",
+            "Eye colour|#ff8fc7||swatch|off",
+            "Eye colour|#e9c46a||swatch|off",
+            "Eye colour|#ff9c6b||swatch|off",
+            "Eye colour|#ffffff||swatch|off",
+            "Eye colour||Mata merah dipakai untuk peringatan baterai, hijau saat penuh. Warna di atas untuk tampilan biasanya.|note|",
+            "section|Accessories",
+            "Accessories|None|Eyes only.|choice|on",
+            "Accessories|Glasses|Looks smart.|choice|off",
+            "Accessories|Hat|Relaxed.|choice|off",
+            "Accessories|Headphones|A music buddy.|choice|off",
+            "section|Eye movement",
+            "Eye movement|Relaxed|Glances around now and then.|choice|on",
+            "Eye movement|Follow cursor|Pupils follow the pointer.|choice|off",
+            "section|Behaviour",
+            "Behaviour|Show the robot when idle|Sembunyikan kucing saat Anda sedang aktif.|toggle|off",
+            "Behaviour|Robot holds items|Kucing memegang item yang anda seret ke island.|toggle|off",
+            "Behaviour|Appears after|Tunda kemunculan kucing setelah komputer tidak dipakai.|slider|30 detik",
+            "Behaviour|Battery expressions|Mata merah di bawah 10%, hijau saat penuh atau mengisi daya.|toggle|on",
+            "Behaviour||Aksesori kamera dan mikrofon memerlukan deteksi perangkat dan belum tersedia.|note|"
+          ]
+        },
+        "core_values": {
+          "robotEyeColor": "#b48cff"
+        },
+        "persist_core_values": {
+          "robotEyeColor": "#b48cff"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-ISLAND-007",
+      "panel": "Settings/Island",
+      "source_pointer": "src/settings/settings.ts:901-947; src/main/settings.ts:57-63,139-147,302-306; docs/adr/0007-clickthrough-and-geometry-oracle.md",
+      "trigger": "fixed clock; Settings -> Island; exact placement, timing, notch and cat strings; SetText(monitor,cursor) changes the monitor segment",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Island)",
+            "SetText(monitor,cursor)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Island",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Island",
+          "lines": [
+            "page|Island",
+            "section|Placement",
+            "Placement|Position|Posisi island di layar. Seret badan island untuk memindahkannya; posisi geser tersimpan otomatis.|segment|Center",
+            "Placement|Posisi geser|Hapus offset dari seret terakhir dan kembali ke posisi di atas.|button|Kembalikan posisi geser",
+            "Placement|Edge margin|Jarak dari tepi atas dan samping.|slider|4 px",
+            "Placement||Saat island mengambang (Jarak dari tepi lebih dari 0), area antara tepi atas layar dan island tetap aktif. Arahkan kursor ke tepi atas untuk membuka kartu.|note|",
+            "Placement|Monitor|Layar yang dipakai.|segment|Display under cursor",
+            "section|Timing",
+            "Timing|Open delay|Kursor harus diam selama ini sebelum kartu terbuka.|slider|150 ms",
+            "Timing|Open delay when busy|Jeda lebih lama saat layar penuh atau aplikasi sibuk.|slider|400 ms",
+            "Timing|Animation speed|Durasi animasi buka/tutup.|segment|Normal",
+            "section|Notch kecil (banyak tab / Word)",
+            "Notch kecil (banyak tab / Word)||Saat jendela penuh atau aplikasi sibuk, island bisa menyusut jadi notch 14 px. Pilih apa yang ditampilkan di dalamnya.|note|",
+            "Notch kecil (banyak tab / Word)|Off|Jangan pernah menyusut; tetap pill penuh.|choice|off",
+            "Notch kecil (banyak tab / Word)|Hide|Notch disembunyikan seluruhnya.|choice|off",
+            "Notch kecil (banyak tab / Word)|Jam|Hanya jam di notch.|choice|on",
+            "Notch kecil (banyak tab / Word)|Jam + tanggal|Jam dan tanggal ringkas.|choice|off",
+            "Notch kecil (banyak tab / Word)|Kucing|Hanya kucing di notch.|choice|off",
+            "section|Saat musik diputar",
+            "Saat musik diputar||Aplikasi layar penuh tetap memprioritaskan notch agar video tidak tertutup.|note|",
+            "Saat musik diputar|Perilaku media|Apa yang dilakukan island saat lagu berjalan.|segment|Kecil",
+            "section|Pemicu notch",
+            "Pemicu notch||Kondisi yang membuat island menyusut. \"Aplikasi sibuk\" mencakup browser dengan banyak tab dan Word.|note|",
+            "Pemicu notch|Layar penuh|Hanya saat fullscreen.|choice|on",
+            "Pemicu notch|Aplikasi sibuk|Browser, Word, atau fullscreen.|choice|off",
+            "Pemicu notch|Maximized|Semua jendela maximized.|choice|off",
+            "section|Kucing",
+            "Kucing|Sapaan saat dibuka|Setiap Aeolia dibuka, kucing senyum di tengah sebentar lalu pindah ke kanan.|toggle|on"
+          ]
+        },
+        "core_values": {
+          "monitor": "cursor"
+        },
+        "persist_core_values": {
+          "monitor": "cursor"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-PANELS-008",
+      "panel": "Settings/Panels",
+      "source_pointer": "src/settings/settings.ts:948-955; src/main/settings.ts:21,39,127-130,217-222,254-258",
+      "trigger": "fixed clock; Settings -> Panels; exact 14-tab picker and tab-order strings; SetList(visibleTabs,web) leaves only Web visible",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Panels)",
+            "SetList(visibleTabs,web)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Panels",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Panels",
+          "lines": [
+            "page|Panels",
+            "section|Visible tabs",
+            "Visible tabs||Pilih tab yang tampil di bilah kartu. Mengosongkan semua menyembunyikan seluruh tab panel; tombol grid dan Settings tetap tersedia di kartu.|note|",
+            "Visible tabs|Web||tabchip|on",
+            "Visible tabs|Notifications||tabchip|off",
+            "Visible tabs|Shelf||tabchip|off",
+            "Visible tabs|Clipboard||tabchip|off",
+            "Visible tabs|Music||tabchip|off",
+            "Visible tabs|Today||tabchip|off",
+            "Visible tabs|Sholat||tabchip|off",
+            "Visible tabs|Timer||tabchip|off",
+            "Visible tabs|Reminders||tabchip|off",
+            "Visible tabs|Water||tabchip|off",
+            "Visible tabs|Capture||tabchip|off",
+            "Visible tabs|Controls||tabchip|off",
+            "Visible tabs|Deck||tabchip|off",
+            "Visible tabs|Calls||tabchip|off",
+            "section|Urutan tab",
+            "Urutan tab||Urutan ini dipakai di bilah tab kartu. Tab yang tidak dipilih tetap bisa dibuka lewat tombol grid.|note|",
+            "Urutan tab|Web||tab-order|1",
+            "Urutan tab||Urutan juga bisa diubah langsung di kartu: seret ikon tab satu ke tab lain untuk menukar posisinya. Urutan yang diseret akan tersimpan di sini.|note|"
+          ]
+        },
+        "core_values": {
+          "visibleTabs": [
+            "web"
+          ]
+        },
+        "persist_core_values": {
+          "visibleTabs": [
+            "web"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-KEYS-009",
+      "panel": "Settings/Keys",
+      "source_pointer": "src/settings/settings.ts:956-960; src/main/settings.ts:46-47,151-152; docs/adr/0005-native-runtime-boundaries.md",
+      "trigger": "fixed clock; Settings -> Keys; exact shortcut labels and honest hotkey-registration note; SetText(hotkeyOpen,Ctrl+Shift+N) persists the key",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Keys)",
+            "SetText(hotkeyOpen,Ctrl+Shift+N)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Keys",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Keys",
+          "lines": [
+            "page|Keys",
+            "section|Global shortcuts",
+            "Global shortcuts|Open or close the island|Contoh: Ctrl+Alt+N|text|Ctrl+Shift+N",
+            "Global shortcuts|Play / pause|Contoh: Ctrl+Alt+P|text|Ctrl+Alt+P",
+            "Global shortcuts||Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.|note|",
+            "Global shortcuts|Pendaftaran hotkey|Kunci disimpan, tetapi pendaftaran hotkey global tidak tersedia di build native.|unsupported|not available in native build"
+          ]
+        },
+        "core_values": {
+          "hotkeyOpen": "Ctrl+Shift+N"
+        },
+        "persist_core_values": {
+          "hotkeyOpen": "Ctrl+Shift+N"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-MUSIC-010",
+      "panel": "Settings/Music",
+      "source_pointer": "src/settings/settings.ts:961-978; src/main/settings.ts:44,64-67,136-137,169-171,208,287-290,307-309",
+      "trigger": "fixed clock; Settings -> Music; exact visual, lyric-speed and LRC strings; SetBool(pillLyrics,true) turns on the island lyric row",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Music)",
+            "SetBool(pillLyrics,true)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Music",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Music",
+          "lines": [
+            "page|Music",
+            "section|Tampilan music card",
+            "Tampilan music card|Lirik di island|Tampilkan baris lirik yang sedang berjalan di samping judul saat pill memutar musik.|toggle|on",
+            "Tampilan music card|Visualizer|Gaya indikator pemutaran di pill dan music card.|segment|Pixels",
+            "Tampilan music card|Background|Warna dasar music card.|segment|Gradasi aksen",
+            "Tampilan music card|Progress bar|Gaya garis kemajuan. Progress mengikuti timeline lirik, bukan posisi lagu.|dropdown|Wave",
+            "Tampilan music card||Windows tidak membuka posisi lagu ke aplikasi, jadi kemajuan mengikat ke lirik LRC yang Anda tempel. Tanpa lirik, garis menampilkan keadaan kosong.|note|",
+            "section|Kecepatan lirik",
+            "Kecepatan lirik|Kecepatan|Percepat atau pelan-kan berjalannya lirik (0,5× – 2×).|slider|1×",
+            "Kecepatan lirik|Geser waktu|Koreksi bila lirik terlalu cepat atau lambat terhadap lagu.|slider|0 dtk",
+            "Kecepatan lirik||Kedua pengaturan langsung berlaku pada panel Music tanpa memulai ulang. Tekan Mulai di kartu bersamaan dengan lagu yang diputar.|note|",
+            "section|Teks lirik",
+            "Teks lirik|Teks lirik (LRC)||textarea|",
+            "Teks lirik||Format LRC dengan stempel [menit:detik]. Teks polos juga bisa: tiap baris akan bergulir setiap 4 detik. Windows tidak membuka posisi lagu ke aplikasi, jadi sinkron dimulai dari tombol Mulai.|note|"
+          ]
+        },
+        "core_values": {
+          "pillLyrics": true
+        },
+        "persist_core_values": {
+          "pillLyrics": true
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-MEETINGS-011",
+      "panel": "Settings/Meetings",
+      "source_pointer": "src/settings/settings.ts:979-995; src/main/settings.ts:69-78,173-180,310-322",
+      "trigger": "fixed clock; Settings -> Meetings; exact mode/notification strings plus honest status note (no meeting, download or permission state fabricated); SetBool(meetingAuto,false)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Meetings)",
+            "SetBool(meetingAuto,false)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Meetings",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Meetings",
+          "lines": [
+            "page|Meetings",
+            "section|Status",
+            "Status|Status|Status rapat dan koneksi tidak dipantau di build native.|unsupported|not available in native build",
+            "section|Mode rapat",
+            "Mode rapat|Deteksi otomatis|Kenali rapat dari judul jendela Zoom, Teams, Meet, dan sejenisnya.|toggle|off",
+            "Mode rapat|Tombol mikrofon|Tampilkan tombol bisu satu klik di island saat rapat.|toggle|on",
+            "Mode rapat|Kontrol kamera|Shortcut aplikasi rapat, izin kamera Windows (HKCU, tanpa admin), atau keduanya. Mode izin membaca status dari Windows setelah perubahan.|segment|Keduanya",
+            "Mode rapat|Abaikan aplikasi|Pisahkan dengan koma; nama proses atau judul jendela.|text|",
+            "Mode rapat||Saat rapat: notifikasi ditahan, kode OTP/verifikasi tetap lewat, dan musik yang sedang diputar dijeda. Windows tidak membuka status mikrofon, jadi deteksi memakai judul jendela.|note|",
+            "section|Notifikasi",
+            "Notifikasi|Klik notifikasi membuka aplikasi|Izinkan klik notifikasi dan tombol Balas membuka aplikasi sumber. Dimatikan: keduanya tidak membuka apa pun.|toggle|on",
+            "Notifikasi|Unduhan selesai|Beri tahu saat berkas baru muncul di folder Downloads.|toggle|off",
+            "Notifikasi|Internet putus / pulih|Pantau koneksi dan beri tahu saat berubah.|toggle|off",
+            "Notifikasi|Tawarkan lanjut musik|Setelah layar dikunci cukup lama, tawarkan memutar lagi.|toggle|off",
+            "Notifikasi||Notifikasi perangkat Bluetooth belum tersedia: Windows tidak membuka peristiwa pasang/lepas perangkat ke aplikasi. Tombol Bluetooth ada di kartu Controls.|note|",
+            "Notifikasi|Pemantauan notifikasi|Unduhan dan perubahan koneksi tidak dipantau di build native; tidak ada izin notifikasi yang diminta.|unsupported|not available in native build"
+          ]
+        },
+        "core_values": {
+          "meetingAuto": false
+        },
+        "persist_core_values": {
+          "meetingAuto": false
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-CALENDAR-012",
+      "panel": "Settings/Calendar",
+      "source_pointer": "src/settings/settings.ts:996-1005; src/main/settings.ts:80-83,182-185,310-311,337",
+      "trigger": "fixed clock; Settings -> Calendar; exact weather/agenda strings plus honest live-fetch note; SetBool(weatherEnabled,true)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Calendar)",
+            "SetBool(weatherEnabled,true)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Calendar",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Calendar",
+          "lines": [
+            "page|Calendar",
+            "section|Status",
+            "Status|Status|Cuaca dan agenda tidak dimuat di build native.|unsupported|not available in native build",
+            "section|Cuaca",
+            "Cuaca|Tampilkan cuaca|Suhu dan kondisi dari Open-Meteo, mengikuti kota di kartu Sholat.|toggle|on",
+            "Cuaca|Peringatan hujan|Beri tahu saat hujan diperkirakan.|toggle|off",
+            "section|Agenda",
+            "Agenda|URL kalender iCal|Feed .ics pribadi (Google Calendar / Outlook).|text|",
+            "Agenda|Hitung mundur agenda|Tampilkan sisa waktu menuju acara berikutnya.|toggle|on",
+            "Agenda||Hanya acara dengan DTSTART dan SUMMARY yang dibaca. Feed dibaca ulang tiap 10 menit; kegagalan jaringan ditampilkan di kartu, tidak menghentikan island.|note|",
+            "Agenda|Pembacaan feed|Feed iCal dan data cuaca langsung tidak diambil di build native.|unsupported|not available in native build"
+          ]
+        },
+        "core_values": {
+          "weatherEnabled": true
+        },
+        "persist_core_values": {
+          "weatherEnabled": true
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-WORSHIP-013",
+      "panel": "Settings/Worship",
+      "source_pointer": "src/settings/settings.ts:1006-1029; src/main/settings.ts:85-94,187-196,310-313,329-336",
+      "trigger": "fixed clock; Settings -> Worship; exact mode, schedule, reminder and adhan strings plus honest audio-capability note; SetText(worshipMode,other)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Worship)",
+            "SetText(worshipMode,other)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Worship",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Worship",
+          "lines": [
+            "page|Worship",
+            "section|Sesuaikan dengan ibadah Anda",
+            "Sesuaikan dengan ibadah Anda|Jadwal sholat|Perkiraan astronomis 5 waktu, 9 kota.|choice|off",
+            "Sesuaikan dengan ibadah Anda|Ibadah lain|Pakai jadwal Anda sendiri, agama apa pun.|choice|on",
+            "Sesuaikan dengan ibadah Anda|Nonaktif|Sembunyikan tab ibadah sepenuhnya.|choice|off",
+            "Sesuaikan dengan ibadah Anda||Mode \"Ibadah lain\" memakai daftar di bawah. Nama, hari, dan jam bebas ditentukan, misalnya kebaktian Minggu, puja, atau waktu hening.|note|",
+            "section|Jadwal ibadah sendiri",
+            "Jadwal ibadah sendiri|Sunday service|Minggu · 08:00|schedule|on",
+            "Jadwal ibadah sendiri|+ Tambah jadwal||button|",
+            "section|Pengingat",
+            "Pengingat|Notifikasi saat waktu ibadah|Kirim pengingat tepat pada jadwal.|toggle|on",
+            "Pengingat|Hitung mundur|Tampilkan sisa waktu di kartu ibadah.|toggle|on",
+            "Pengingat|Jeda musik|Hentikan musik yang sedang diputar saat ibadah masuk.|toggle|off",
+            "Pengingat|Imsak & Iftar|Khusus jadwal sholat: tambahkan penanda Imsak (10 menit sebelum Subuh) dan Iftar (Maghrib), serta keterangan saat waktunya tiba.|toggle|off",
+            "section|Adhan / bunyi pengingat",
+            "Adhan / bunyi pengingat|Mainkan bunyi|Putar berkas audio saat waktu ibadah tiba.|toggle|off",
+            "Adhan / bunyi pengingat|Berkas audio|MP3/WAV/OGG/M4A/FLAC dari komputer Anda.|path|",
+            "Adhan / bunyi pengingat|Volume|Kerasnya pemutaran adhan.|slider|70%",
+            "Adhan / bunyi pengingat|Adhan penuh saat Subuh|Matikan bila Subuh cukup bunyi pendek.|toggle|on",
+            "Adhan / bunyi pengingat||Tanpa berkas audio, pengingat memakai bunyi pendek bawaan, tidak ada tombol yang diam. Jadwal sholat adalah perkiraan astronomis, bukan jadwal resmi Kemenag.|note|",
+            "Adhan / bunyi pengingat|Pemutaran adhan|Pemilih berkas audio dan pemutaran adhan tidak tersedia di build native.|unsupported|not available in native build"
+          ]
+        },
+        "core_values": {
+          "worshipMode": "other"
+        },
+        "persist_core_values": {
+          "worshipMode": "other"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-CAPTURE-014",
+      "panel": "Settings/Capture",
+      "source_pointer": "src/settings/settings.ts:1030-1042; src/main/settings.ts:96-101,198-203,313-314,334,338-339; docs/adr/0006-native-packaging-and-rollout.md",
+      "trigger": "fixed clock; Settings -> Capture; exact shortcut, behaviour and storage strings plus honest encoder NO-GO note; SetText(captureShortcut,off)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(Capture)",
+            "SetText(captureShortcut,off)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "Capture",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "Capture",
+          "lines": [
+            "page|Capture",
+            "section|Pintasan",
+            "Pintasan|Ctrl+Shift+S|Matikan bila pintasan ini dipakai aplikasi lain.|segment|Mati",
+            "section|Perilaku",
+            "Perilaku|Tampilkan island di hasil|Biarkan island ikut tertangkap; bila mati, island disembunyikan dulu.|toggle|off",
+            "Perilaku|Rekam mikrofon|Sertakan suara Anda saat merekam layar.|toggle|off",
+            "Perilaku|Salin ke clipboard|Gambar hasil tangkapan langsung tersalin.|toggle|on",
+            "section|Penyimpanan",
+            "Penyimpanan|Folder tangkapan|Kosongkan untuk Pictures/Aeolia.|path|",
+            "Penyimpanan|Folder rekaman|Kosongkan untuk folder yang sama.|path|",
+            "Penyimpanan||Folder yang tidak bisa ditulis otomatis kembali ke Pictures/Aeolia. Clipboard berlaku untuk gambar; berkas rekaman selalu disimpan ke folder.|note|",
+            "Penyimpanan|Perekaman layar|Perekaman layar, pemilih folder dan penyalinan hasil tidak tersedia di build native.|unsupported|not available in native build"
+          ]
+        },
+        "core_values": {
+          "captureShortcut": "off"
+        },
+        "persist_core_values": {
+          "captureShortcut": "off"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "SETTINGS-ABOUT-015",
+      "panel": "Settings/About",
+      "source_pointer": "src/settings/settings.ts:1043-1048; src/settings/settings.html:16; docs/adr/0006-native-packaging-and-rollout.md",
+      "trigger": "fixed clock; Settings -> About; exact version 1.2.5, active-panel, real-control and honest 'not active' strings; navigation to About is the deterministic state change",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "OpenSettings",
+            "SettingsPage(About)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "settings_open": true,
+        "settings_page": "About",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "settings_page_content": {
+          "page": "About",
+          "lines": [
+            "page|About",
+            "section|Aeolia Island",
+            "Aeolia Island|Version|Build yang sedang berjalan.|note|1.2.5",
+            "Aeolia Island||Panel aktif: kalender + tugas, jadwal sholat (perkiraan astronomis, 9 kota), pengingat mata, pengingat minum, capture layar (full/area/window/rekam), timer, dan kontrol sistem.|note|",
+            "Aeolia Island||Kontrol sistem nyata: brightness lewat DDC/CI, volume dan mute lewat tombol media, CPU/RAM lewat Win32, Clear RAM lewat EmptyWorkingSet.|note|",
+            "Aeolia Island||Belum aktif: kartu musik (butuh SMTC) dan Deck (butuh penghubung ponsel). Waktu sholat bukan jadwal resmi Kemenag; hari libur keagamaan belum tercantum di kalender.|note|"
+          ]
+        },
+        "core_values": {
+          "captureShortcut": "default"
+        },
+        "persist_core_values": {
+          "captureShortcut": "default"
+        }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     }
