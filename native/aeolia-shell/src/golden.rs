@@ -27,6 +27,7 @@ use crate::geometry::{
     PhysicalRect,
 };
 use crate::panels;
+use crate::pill_content::PillFixture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -99,6 +100,10 @@ pub struct RowFixture {
     /// for the original Pill clock rows, so their verdict is unchanged.
     #[serde(default)]
     pub interaction: InteractionFixture,
+    /// Optional issue #16 Pill content inputs. Defaults to the honest fixture
+    /// values, so all 27 earlier rows keep their exact verdicts.
+    #[serde(default)]
+    pub pill: PillFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -227,6 +232,96 @@ pub struct RowExpected {
     /// Values after an in-memory JSON save/load round-trip (no HOME write).
     #[serde(default)]
     pub persist_round_trip: Option<CoreExpected>,
+    /// Issue #16: exact Pill content view. Every field is optional so a row
+    /// asserts only the state it is about; `content_line` is the full string.
+    #[serde(default)]
+    pub pill: Option<PillExpected>,
+}
+
+/// Exact Pill content assertions (issue #16). Compared against the immutable
+/// `PillSnapshot` produced by the same pure module the runtime renders.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PillExpected {
+    pub island_content: Option<String>,
+    pub bar_order: Option<Vec<String>>,
+    pub tokens: Option<Vec<String>>,
+    pub battery_text: Option<String>,
+    pub battery_expression: Option<String>,
+    pub greeting: Option<bool>,
+    pub cat_pos: Option<String>,
+    pub cat_rail: Option<String>,
+    pub accessory: Option<String>,
+    pub eye_palette_index: Option<i32>,
+    pub eye_movement: Option<String>,
+    pub mic_phase: Option<String>,
+    pub mic_visible: Option<bool>,
+    pub mic_muted_dataset: Option<String>,
+    pub mic_aria_pressed: Option<String>,
+    pub mic_title: Option<String>,
+    pub cam_state: Option<String>,
+    pub cam_verified: Option<bool>,
+    /// True asserts `cam.enabled.is_none()` (no camera state source).
+    pub cam_enabled_null: Option<bool>,
+    pub media_track_text: Option<String>,
+    pub media_duplicated: Option<bool>,
+    pub media_speed: Option<String>,
+    pub media_fallback_title: Option<String>,
+    pub meeting_app: Option<String>,
+    pub meeting_active: Option<bool>,
+    /// Compact content-evidence string from `PillSnapshot::marks()`.
+    pub marks: Option<String>,
+    /// Full printable state from `PillSnapshot::content_line()`.
+    pub content_line: Option<String>,
+}
+
+impl PillExpected {
+    /// Compare only the fields a row / self-test step asserts. `None` means
+    /// "don't care"; every present field produces an exact mismatch string.
+    pub fn mismatches(&self, pill: &crate::pill_content::PillSnapshot) -> Vec<String> {
+        let mut out = Vec::new();
+        macro_rules! pill_eq {
+            ($field:ident, $got:expr) => {
+                if let Some(want) = &self.$field {
+                    let got = $got;
+                    if &got != want {
+                        out.push(format!(
+                            "pill.{}: expected {:?}, got {:?}",
+                            stringify!($field), want, got
+                        ));
+                    }
+                }
+            };
+        }
+        pill_eq!(island_content, pill.island_content.clone());
+        pill_eq!(bar_order, pill.bar_order.clone());
+        pill_eq!(tokens, pill.tokens.clone());
+        pill_eq!(battery_text, pill.battery.text.clone());
+        pill_eq!(battery_expression, pill.battery.expression.to_string());
+        pill_eq!(greeting, pill.companion.greeting);
+        pill_eq!(cat_pos, pill.companion.cat_pos.to_string());
+        pill_eq!(cat_rail, pill.companion.cat_rail.to_string());
+        pill_eq!(accessory, pill.companion.accessory.clone());
+        pill_eq!(eye_palette_index, pill.companion.eye_palette_index);
+        pill_eq!(eye_movement, pill.companion.eye_movement.clone());
+        pill_eq!(mic_phase, pill.mic.phase.to_string());
+        pill_eq!(mic_visible, pill.mic.visible);
+        pill_eq!(mic_muted_dataset, pill.mic.muted_dataset.to_string());
+        pill_eq!(mic_aria_pressed, pill.mic.aria_pressed.to_string());
+        pill_eq!(mic_title, pill.mic.title.clone());
+        pill_eq!(cam_state, pill.cam.state.to_string());
+        pill_eq!(cam_verified, pill.cam.verified);
+        pill_eq!(cam_enabled_null, pill.cam.enabled.is_none());
+        pill_eq!(media_track_text, pill.media.track_text.clone());
+        pill_eq!(media_duplicated, pill.media.duplicated);
+        pill_eq!(media_speed, pill.media.speed.to_string());
+        pill_eq!(media_fallback_title, pill.media.fallback_title.clone());
+        pill_eq!(meeting_app, pill.meeting_app.clone());
+        pill_eq!(meeting_active, pill.meeting_active);
+        pill_eq!(marks, pill.marks());
+        pill_eq!(content_line, pill.content_line());
+        out
+    }
 }
 
 /// Exact fingerprint of one Settings page (`page|...`, `section|...`, rows).
@@ -482,6 +577,9 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // Apply the deterministic interaction sequence to canonical state. The
     // original Pill rows have no intents and therefore stay exactly Pill.
     let mut state = AppState::with_fixture(settings, monitor, row.fixture.dpi_scale, vec![snap]);
+    // Inject Pill content inputs, then arm greeting / meeting edge exactly as
+    // a fresh launch does. Earlier rows use the default fixture (no change).
+    state.load_pill_fixture(&row.fixture.pill);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -687,6 +785,11 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         let json = crate::settings::to_json(&state.core);
         let reloaded = crate::settings::from_json(&json);
         failures.extend(expected.mismatches(&reloaded));
+    }
+
+    // ---- Optional issue #16 Pill content assertions ----
+    if let Some(expected) = &row.expected.pill {
+        failures.extend(expected.mismatches(&snapshot.pill));
     }
 
     RowResult { id: row.id.clone(), failures }
@@ -917,6 +1020,72 @@ mod tests {
         assert!(!report.ok);
         assert!(report.error.as_deref().unwrap_or("").contains("malformed"));
         assert!(report.rows.is_empty());
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_pill_content() {
+        let mut row = synthetic_row();
+        let mut pill = PillExpected::default();
+        pill.battery_text = Some("AC".into());
+        pill.tokens = Some(vec!["clock".into(), "cat".into()]);
+        pill.greeting = Some(true);
+        pill.meeting_app = Some(String::new());
+        row.expected.pill = Some(pill);
+        let ok = evaluate_row(&row);
+        assert!(ok.passed(), "the default Pill fixture must satisfy these facts");
+
+        // Flip each fact: every mutation must be caught independently.
+        let mut wrong_text = row.clone();
+        wrong_text.expected.pill.as_mut().unwrap().battery_text = Some("8%".into());
+        let result = evaluate_row(&wrong_text);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("pill.battery_text")));
+
+        let mut wrong_tokens = row.clone();
+        wrong_tokens.expected.pill.as_mut().unwrap().tokens = Some(vec!["cat".into()]);
+        let result = evaluate_row(&wrong_tokens);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("pill.tokens")));
+
+        let mut wrong_meeting = row.clone();
+        wrong_meeting.expected.pill.as_mut().unwrap().meeting_app = Some("zoom".into());
+        let result = evaluate_row(&wrong_meeting);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("pill.meeting_app")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_pill_content_line_and_cam_claim() {
+        let mut row = synthetic_row();
+        let mut pill = PillExpected::default();
+        pill.cam_verified = Some(false);
+        pill.cam_enabled_null = Some(true);
+        pill.content_line = Some(
+            "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] \
+             battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified \
+             media=short/plain meeting=-".to_string(),
+        );
+        row.expected.pill = Some(pill);
+        assert!(evaluate_row(&row).passed(), "full content line must match the default fixture");
+
+        let mut wrong = row;
+        wrong.expected.pill.as_mut().unwrap().cam_verified = Some(true); // dishonest camera claim
+        let result = evaluate_row(&wrong);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("pill.cam_verified")));
+    }
+
+    #[test]
+    fn golden_probe_parses_pill_intents_from_interaction_sequence() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec!["Launch".into(), "GreetingEnd".into(), "MicToggle".into()];
+        row.expected.pill = Some(PillExpected {
+            greeting: Some(false),
+            cat_pos: Some("right".into()),
+            ..PillExpected::default()
+        });
+        let result = evaluate_row(&row);
+        assert!(result.passed(), "Pill intents must parse and mutate canonical state: {:?}", result.failures);
     }
 
     #[test]

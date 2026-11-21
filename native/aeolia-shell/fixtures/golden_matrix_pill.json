@@ -2132,6 +2132,1950 @@
         }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BATTERY-AC-001",
+      "panel": "Pill/Battery",
+      "source_pointer": "src/renderer/renderer.ts:813-818; src/main/power.ts",
+      "trigger": "fixed clock; no battery sentinel percent=255 charging; AC text + ok expression + full content state",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "battery": {
+            "percent": 255,
+            "charging": true
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "battery_text": "AC",
+          "battery_expression": "ok",
+          "tokens": [
+            "clock",
+            "cat"
+          ],
+          "greeting": true,
+          "cat_pos": "center",
+          "cat_rail": "right",
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified media=short/plain meeting=-",
+          "marks": "cat=center|mic=off|meeting=|battery=AC|tokens=clock,cat"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BATTERY-LOW-002",
+      "panel": "Pill/Battery",
+      "source_pointer": "src/renderer/renderer.ts:815",
+      "trigger": "fixed clock; percent=8 not charging -> 8% / low expression",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "battery": {
+            "percent": 8,
+            "charging": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "battery_text": "8%",
+          "battery_expression": "low",
+          "marks": "cat=center|mic=off|meeting=|battery=8%|tokens=clock,cat"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BATTERY-LOW-CHARGING-003",
+      "panel": "Pill/Battery",
+      "source_pointer": "src/renderer/renderer.ts:816",
+      "trigger": "fixed clock; percent=8 charging -> 8% / ok (charging rescues a low battery)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "battery": {
+            "percent": 8,
+            "charging": true
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "battery_text": "8%",
+          "battery_expression": "ok"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BATTERY-FULL-004",
+      "panel": "Pill/Battery",
+      "source_pointer": "src/renderer/renderer.ts:817",
+      "trigger": "fixed clock; percent=96 -> 96% / full expression",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "battery": {
+            "percent": 96,
+            "charging": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "battery_text": "96%",
+          "battery_expression": "full"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BATTERY-MID-005",
+      "panel": "Pill/Battery",
+      "source_pointer": "src/renderer/renderer.ts:818",
+      "trigger": "fixed clock; percent=47 -> 47% / ok expression",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "battery": {
+            "percent": 47,
+            "charging": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "battery_text": "47%",
+          "battery_expression": "ok"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MODE-CLOCK-BATTERY-006",
+      "panel": "Pill/IslandContent",
+      "source_pointer": "src/renderer/renderer.ts:117-120; src/settings/settings.ts:861-864",
+      "trigger": "fixed clock; islandContent=clock-battery -> clock+battery tokens, cat hidden (rail none)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(islandContent,clock-battery)"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "island_content": "clock-battery",
+          "tokens": [
+            "clock",
+            "battery"
+          ],
+          "cat_rail": "none",
+          "greeting": true,
+          "content_line": "content=clock-battery bar=[clock>cat>battery>media>mic] tokens=[clock>battery] battery=AC/ok greeting=true cat=center/none mic=off/false cam=unverified media=short/plain meeting=-",
+          "marks": "cat=center|mic=off|meeting=|battery=AC|tokens=clock,battery"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MODE-CLOCK-ROBOT-007",
+      "panel": "Pill/IslandContent",
+      "source_pointer": "src/renderer/renderer.ts:118; src/settings/settings.ts:865-868",
+      "trigger": "fixed clock; robot-only then clock-robot -> clock+cat tokens, cat on right rail (mode switch)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(islandContent,robot-only)",
+            "SetText(islandContent,clock-robot)"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "island_content": "clock-robot",
+          "tokens": [
+            "clock",
+            "cat"
+          ],
+          "cat_rail": "right"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MODE-ROBOT-ONLY-008",
+      "panel": "Pill/IslandContent",
+      "source_pointer": "src/renderer/renderer.ts:117; src/settings/settings.ts:869-872",
+      "trigger": "fixed clock; islandContent=robot-only -> only cat token, cat takes left rail as first visible item",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(islandContent,robot-only)"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "island_content": "robot-only",
+          "tokens": [
+            "cat"
+          ],
+          "cat_rail": "left",
+          "content_line": "content=robot-only bar=[clock>cat>battery>media>mic] tokens=[cat] battery=AC/ok greeting=true cat=center/left mic=off/false cam=unverified media=short/plain meeting=-",
+          "marks": "cat=center|mic=off|meeting=|battery=AC|tokens=cat"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BAR-CAT-FIRST-009",
+      "panel": "Pill/BarOrder",
+      "source_pointer": "src/renderer/renderer.ts:124-146; src/settings/settings.ts:872-879",
+      "trigger": "fixed clock; saved bar order puts cat first -> visible tokens [cat,clock], cat left rail",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetList(barOrder,cat,clock,battery,media,mic)"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "bar_order": [
+            "cat",
+            "clock",
+            "battery",
+            "media",
+            "mic"
+          ],
+          "tokens": [
+            "cat",
+            "clock"
+          ],
+          "cat_rail": "left"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-BAR-HIDDEN-RANK-010",
+      "panel": "Pill/BarOrder",
+      "source_pointer": "src/renderer/renderer.ts:125-134",
+      "trigger": "fixed clock; clock-battery with battery ranked before clock -> hidden tokens keep saved rank",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(islandContent,clock-battery)",
+            "SetList(barOrder,battery,clock,cat,media,mic)"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "bar_order": [
+            "battery",
+            "clock",
+            "cat",
+            "media",
+            "mic"
+          ],
+          "tokens": [
+            "battery",
+            "clock"
+          ],
+          "cat_rail": "none"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-GREETING-DISABLED-011",
+      "panel": "Pill/Companion",
+      "source_pointer": "src/renderer/renderer.ts:747; src/settings/settings.ts:1580",
+      "trigger": "fixed clock; catGreeting off then Launch -> greeting not armed, cat settles right",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(catGreeting,false)",
+            "Launch"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "greeting": false,
+          "cat_pos": "right",
+          "tokens": [
+            "clock",
+            "cat"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-GREETING-END-012",
+      "panel": "Pill/Companion",
+      "source_pointer": "src/renderer/renderer.ts:731,742-748",
+      "trigger": "fixed clock; Launch arms greeting then GreetingEnd (1.5 s) settles cat right",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Launch",
+            "GreetingEnd"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "greeting": false,
+          "cat_pos": "right",
+          "cat_rail": "right"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-GREETING-RELAUNCH-013",
+      "panel": "Pill/Companion",
+      "source_pointer": "src/renderer/renderer.ts:742-748",
+      "trigger": "fixed clock; greeting ends then a second Launch re-arms it (greetingSeen ignored)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Launch",
+            "GreetingEnd",
+            "Launch"
+          ]
+        },
+        "pill": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "greeting": true,
+          "cat_pos": "center",
+          "cat_rail": "right"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-COMPANION-EYE-014",
+      "panel": "Pill/Companion",
+      "source_pointer": "src/renderer/renderer.ts:101,119,807; src/settings/settings.ts:1472-1498",
+      "trigger": "fixed clock; cursor eye movement, #b48cff eye palette, headphones accessory",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(robotEyeMovement,cursor)",
+            "SetText(robotEyeColor,#b48cff)",
+            "SetText(robotAccessory,headphones)"
+          ]
+        },
+        "pill": {
+          "companion": {
+            "idle": true,
+            "eye_dx": 12
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "accessory": "headphones",
+          "eye_palette_index": 2,
+          "eye_movement": "cursor",
+          "greeting": true,
+          "cat_pos": "center"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEDIA-OVERFLOW-LONG-015",
+      "panel": "Pill/Media",
+      "source_pointer": "src/renderer/renderer.ts:325-330; src/main/media.ts",
+      "trigger": "fixed clock; playing title overflows -> duplicated unit, long speed, cat left rail",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "media": {
+            "title": "Lagu Panjang - Artis",
+            "playing": true,
+            "track_width": 500,
+            "viewport_width": 120,
+            "duplicated_width": 1000
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "media_track_text": "Lagu Panjang - Artis   ·   Lagu Panjang - Artis   ·   ",
+          "media_duplicated": true,
+          "media_speed": "long",
+          "tokens": [
+            "clock",
+            "cat",
+            "media"
+          ],
+          "cat_rail": "left",
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>media] battery=AC/ok greeting=true cat=center/left mic=off/false cam=unverified media=long/dup meeting=-",
+          "marks": "cat=center|mic=off|meeting=|battery=AC|tokens=clock,cat,media"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEDIA-OVERFLOW-MEDIUM-016",
+      "panel": "Pill/Media",
+      "source_pointer": "src/renderer/renderer.ts:329",
+      "trigger": "fixed clock; duplicated_width=600 -> half 300 -> medium speed",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "media": {
+            "title": "Lagu Panjang - Artis",
+            "playing": true,
+            "track_width": 500,
+            "viewport_width": 120,
+            "duplicated_width": 600
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "media_duplicated": true,
+          "media_speed": "medium",
+          "tokens": [
+            "clock",
+            "cat",
+            "media"
+          ],
+          "cat_rail": "left"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEDIA-PLAIN-017",
+      "panel": "Pill/Media",
+      "source_pointer": "src/renderer/renderer.ts:325-328",
+      "trigger": "fixed clock; playing but no overflow -> plain title, short speed, no duplication",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "media": {
+            "title": "Lagu Pendek",
+            "playing": true,
+            "track_width": 100,
+            "viewport_width": 120,
+            "duplicated_width": 0
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "media_track_text": "Lagu Pendek",
+          "media_duplicated": false,
+          "media_speed": "short",
+          "tokens": [
+            "clock",
+            "cat",
+            "media"
+          ],
+          "cat_rail": "left"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEDIA-FALLBACK-018",
+      "panel": "Pill/Media",
+      "source_pointer": "src/renderer/index.html:228-229; src/renderer/renderer.ts:195-197",
+      "trigger": "fixed clock; not playing -> honest empty fallback, no SMTC fabrication",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "media": {
+            "title": "",
+            "playing": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "media_track_text": "",
+          "media_duplicated": false,
+          "media_speed": "short",
+          "media_fallback_title": "Tidak ada lagu",
+          "tokens": [
+            "clock",
+            "cat"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MIC-JOINING-019",
+      "panel": "Pill/Mic",
+      "source_pointer": "src/renderer/renderer.ts:388,438,462; src/main/extras.ts:75-109",
+      "trigger": "fixed clock; Zoom window title -> meeting detected, mic capsule joining + visible, mute title",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "zoom",
+                "title": "Zoom Meeting"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "zoom",
+          "meeting_active": true,
+          "mic_phase": "joining",
+          "mic_visible": true,
+          "mic_muted_dataset": "false",
+          "mic_title": "Bisukan mikrofon",
+          "tokens": [
+            "clock",
+            "cat",
+            "mic"
+          ],
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>mic] battery=AC/ok greeting=true cat=center/right mic=joining/false cam=unverified media=short/plain meeting=zoom",
+          "marks": "cat=center|mic=joining|meeting=zoom|battery=AC|tokens=clock,cat,mic"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MIC-ON-MUTED-020",
+      "panel": "Pill/Mic",
+      "source_pointer": "src/renderer/renderer.ts:438-441,462",
+      "trigger": "fixed clock; joining elapsed then muted adapter read -> on phase, unmute title, aria true",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "MicJoinEnd"
+          ]
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "zoom",
+                "title": "Zoom Meeting"
+              }
+            ]
+          },
+          "mic": {
+            "muted": true
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "zoom",
+          "mic_phase": "on",
+          "mic_visible": true,
+          "mic_muted_dataset": "true",
+          "mic_aria_pressed": "true",
+          "mic_title": "Buka bisukan mikrofon",
+          "tokens": [
+            "clock",
+            "cat",
+            "mic"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MIC-UNKNOWN-021",
+      "panel": "Pill/Mic",
+      "source_pointer": "src/renderer/renderer.ts:388-393,457; src/main/micMute.ts:208",
+      "trigger": "fixed clock; mic state unreadable (null + COM hint) -> unknown dataset, mixed aria, fail title",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "zoom",
+                "title": "Zoom Meeting"
+              }
+            ]
+          },
+          "mic": {
+            "muted": null,
+            "error_hint": "Core Audio menolak akses ke mikrofon (COM error)"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "mic_muted_dataset": "unknown",
+          "mic_aria_pressed": "mixed",
+          "mic_title": "Mikrofon tidak bisa dikontrol · cek izin aplikasi",
+          "meeting_app": "zoom",
+          "mic_phase": "joining"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MIC-TOGGLE-022",
+      "panel": "Pill/Mic",
+      "source_pointer": "src/renderer/renderer.ts:439-441; src/main/micMute.ts",
+      "trigger": "fixed clock; adapter toggle flips mute false->true, title flips to unmute",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "MicToggle"
+          ]
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "zoom",
+                "title": "Zoom Meeting"
+              }
+            ]
+          },
+          "mic": {
+            "muted": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "mic_muted_dataset": "true",
+          "mic_title": "Buka bisukan mikrofon",
+          "mic_phase": "joining",
+          "meeting_app": "zoom"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-CAM-UNVERIFIED-023",
+      "panel": "Pill/Cam",
+      "source_pointer": "src/renderer/renderer.ts:478-488; src/main/camToggle.ts",
+      "trigger": "fixed clock; cam shortcut press -> decision recorded but state stays unverified, enabled null",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "CamToggle"
+          ]
+        },
+        "pill": {
+          "cam": {
+            "app": "zoom",
+            "code": "unverified-shortcut",
+            "hint": ""
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "cam_state": "unverified",
+          "cam_verified": false,
+          "cam_enabled_null": true,
+          "tokens": [
+            "clock",
+            "cat"
+          ],
+          "mic_visible": false
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEETING-CHAT-GRACE-024",
+      "panel": "Pill/Meeting",
+      "source_pointer": "src/main/extras.ts:75-146",
+      "trigger": "fixed clock; corroborated Discord capture with matching foreground -> meeting held 15 s, mic visible",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "meeting": {
+            "captures": [
+              "discord"
+            ],
+            "foreground_process": "discord",
+            "previous_app": "discord",
+            "grace_until_ms": 25000,
+            "now_ms": 10000,
+            "corroborated": true
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "discord",
+          "meeting_active": true,
+          "mic_phase": "joining",
+          "mic_visible": true,
+          "tokens": [
+            "clock",
+            "cat",
+            "mic"
+          ],
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>mic] battery=AC/ok greeting=true cat=center/right mic=joining/false cam=unverified media=short/plain meeting=discord"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEETING-GRACE-EXPIRED-025",
+      "panel": "Pill/Meeting",
+      "source_pointer": "src/main/extras.ts:129-146",
+      "trigger": "fixed clock; chat capture no longer corroborated and stored deadline passed -> meeting dropped",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "meeting": {
+            "captures": [
+              "discord"
+            ],
+            "previous_app": "discord",
+            "grace_until_ms": 20000,
+            "now_ms": 25000,
+            "corroborated": false
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "",
+          "meeting_active": false,
+          "mic_phase": "off",
+          "mic_visible": false,
+          "tokens": [
+            "clock",
+            "cat"
+          ],
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat] battery=AC/ok greeting=true cat=center/right mic=off/false cam=unverified media=short/plain meeting=-"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEETING-BARE-WORD-026",
+      "panel": "Pill/Meeting",
+      "source_pointer": "src/main/extras.ts:50,75-109",
+      "trigger": "fixed clock; bare Indonesian 'rapat mingguan' in a browser title is NOT a meeting (no false positive)",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "chrome",
+                "title": "rapat mingguan"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "",
+          "meeting_active": false,
+          "mic_visible": false,
+          "tokens": [
+            "clock",
+            "cat"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "PILL-MEETING-IGNORE-027",
+      "panel": "Pill/Meeting",
+      "source_pointer": "src/main/extras.ts:75-109; src/settings/settings.ts:1697",
+      "trigger": "fixed clock; Zoom title but process listed in meetingIgnoreApps -> ignored, no meeting",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetList(meetingIgnoreApps,zoom)",
+            "MeetingTick"
+          ]
+        },
+        "pill": {
+          "meeting": {
+            "titles": [
+              {
+                "process": "zoom",
+                "title": "Zoom Meeting"
+              }
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "pill": {
+          "meeting_app": "",
+          "meeting_active": false,
+          "mic_phase": "off",
+          "tokens": [
+            "clock",
+            "cat"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     }
   ]
 }
