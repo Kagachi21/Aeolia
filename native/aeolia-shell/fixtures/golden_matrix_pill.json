@@ -1,6 +1,6 @@
 {
   "schema": "aeolia.golden-matrix.v1",
-  "description": "Golden Matrix rows for the native Aeolia shell (issues #11/#12). Row contract: id, panel, source_pointer, trigger, fixture, expected, probe, plus optional advisory evidence. Evaluated by native/aeolia-shell/src/golden.rs; QA runs `cargo run -- --matrix --json` (no window, no network). Screenshot paths, when present, are advisory evidence only and are never compared or gated.",
+  "description": "Golden Matrix rows for the native Aeolia shell (issues #11-#22). Row contract: id, panel, source_pointer, trigger, fixture, expected, probe, plus optional advisory evidence. Evaluated by native/aeolia-shell/src/golden.rs; QA runs `cargo run -- --matrix --json` (no window, no network). Screenshot paths, when present, are advisory evidence only and are never compared or gated. Issue #22 EXTRAS-* rows use recorded weather/iCal/download/resume request-parse fixtures only: no live HTTP request, real Downloads folder, OS notification or device lock event. Honest source conflicts (iCal DTEND comment vs implementation, nondeterministic V8 JSON error text, online-check timing recorded but never claimed, prayerCity request city recorded separately, UTC-basic timestamps only) are documented in native/aeolia-shell/README.md.",
   "source_of_truth": {
     "clock_and_date": "src/renderer/renderer.ts:247,305-312 (HH:MM via pad; d MMM via id-ID month:'short')",
     "geometry": "src-tauri/src/geometry.rs:23-151 and src/main/bounds.ts:77-140 (logical source of truth; working-tree Pill default 150x36 with no universal height floor; centre/left/right, edgeMargin, islandScale, monitor clamp)",
@@ -8656,6 +8656,1362 @@
           "MOUNTED",
           "MOUNTED"
         ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-SUCCESS-001",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:258-289; src/renderer/panels.ts:786-808",
+      "trigger": "weather success: Open-Meteo clear-sky fixture renders exact Today string",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)"
+          ]
+        },
+        "extras": {
+          "weather": {
+            "attempted": true,
+            "http_status": 200,
+            "body": "{\"current\":{\"temperature_2m\":28.6,\"weather_code\":0}}"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=true|attempts=1|state=ready|status=200|error=|value=temp=29|code=0|rain=false|description=Cerah",
+          "extras-weather-display|text=29°C · Cerah",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "weather-refresh|source=fixture|city=Jakarta|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "29°C · Cerah",
+          "next_event_text": "",
+          "weather_status": "Cuaca 29°C, Cerah.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-RAIN-002",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:278-283; src/renderer/panels.ts:786-808",
+      "trigger": "weather rain alert: code 61 renders Hujan and records a notice",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)",
+            "SetBool(weatherRainAlert,true)"
+          ]
+        },
+        "extras": {
+          "weather": {
+            "attempted": true,
+            "http_status": 200,
+            "body": "{\"current\":{\"temperature_2m\":24.4,\"weather_code\":61}}"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=true|attempts=1|state=ready|status=200|error=|value=temp=24|code=61|rain=true|description=Hujan",
+          "extras-weather-display|text=24°C · Hujan",
+          "extras-weather-notice|app=Cuaca|title=Hujan diperkirakan|body=Jakarta: 24°C. Bawa payung.",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "weather-refresh|source=fixture|city=Jakarta|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "24°C · Hujan",
+          "next_event_text": "",
+          "weather_status": "Cuaca 24°C, Hujan.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [
+            "Cuaca|Hujan diperkirakan|Jakarta: 24°C. Bawa payung."
+          ],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-EMPTY-003",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:260-263; src/main/settings.ts:182",
+      "trigger": "weather empty: weatherEnabled=false leaves no weather claim",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "extras": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-LOADING-004",
+      "panel": "Today / Services",
+      "source_pointer": "src/renderer/panels.ts:790",
+      "trigger": "weather loading: enabled but no recorded fetch uses the exact ellipsis string",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)"
+          ]
+        },
+        "extras": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=true|attempts=0|state=loading|status=200|error=|value=-",
+          "extras-weather-display|text=Memuat cuaca…",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan"
+        ],
+        "extras_strings": {
+          "weather_text": "Memuat cuaca…",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-MALFORMED-005",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:271-288",
+      "trigger": "weather failure: malformed JSON is honest with no fabricated temperature",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)"
+          ]
+        },
+        "extras": {
+          "weather": {
+            "attempted": true,
+            "body": "not json"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=true|attempts=1|state=failed|status=200|error=invalid JSON response|value=-",
+          "extras-weather-display|text=Cuaca tidak tersedia",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "weather-refresh|source=fixture|city=Jakarta|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "Cuaca tidak tersedia",
+          "next_event_text": "",
+          "weather_status": "Cuaca: invalid JSON response",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-WEATHER-OFFLINE-006",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:285-288",
+      "trigger": "weather failure: recorded offline adapter error stays honest",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)"
+          ]
+        },
+        "extras": {
+          "weather": {
+            "attempted": true,
+            "error": "offline"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=true|attempts=1|state=failed|status=200|error=offline|value=-",
+          "extras-weather-display|text=Cuaca tidak tersedia",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "weather-refresh|source=fixture|city=Jakarta|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "Cuaca tidak tersedia",
+          "next_event_text": "",
+          "weather_status": "Cuaca: offline",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-ICAL-SUCCESS-007",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:291-310; src/renderer/panels.ts:781-808",
+      "trigger": "iCal success: two VEVENTs sorted with exact next-event agenda string",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(calendarIcalUrl,https://example.test/basic.ics)"
+          ]
+        },
+        "extras": {
+          "calendar": {
+            "attempted": true,
+            "http_status": 200,
+            "body": "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261122T010000Z\nSUMMARY:Rapat pagi\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20261121T230000Z\nSUMMARY:Malam\nEND:VEVENT\nEND:VCALENDAR\n"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=https://example.test/basic.ics|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=true|attempts=1|state=ready|status=200|error=|events=2",
+          "extras-calendar-event|index=0|at_ms=1795302000000|title=Malam|time=23.00",
+          "extras-calendar-event|index=1|at_ms=1795309200000|title=Rapat pagi|time=01.00",
+          "extras-calendar-display|text=13j19m lagi · Malam · 23.00",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "calendar-refresh|source=fixture|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "13j19m lagi · Malam · 23.00",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Agenda berikutnya: Malam.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=https://example.test/basic.ics|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-ICAL-EMPTY-008",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:314-319; src/main/settings.ts:184",
+      "trigger": "iCal empty: no calendarIcalUrl leaves agenda empty and honest",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "extras": {}
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-ICAL-FAILURE-009",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:321-328; src/renderer/panels.ts:798-800",
+      "trigger": "iCal failure: recorded error uses the exact failure prefix",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetText(calendarIcalUrl,https://example.test/basic.ics)"
+          ]
+        },
+        "extras": {
+          "calendar": {
+            "attempted": true,
+            "error": "offline"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=https://example.test/basic.ics|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=true|attempts=1|state=failed|status=200|error=offline|events=0",
+          "extras-calendar-display|text=Agenda gagal dimuat: offline",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "calendar-refresh|source=fixture|attempted=true"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "Agenda gagal dimuat: offline",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang. Agenda: offline",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=https://example.test/basic.ics|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-DOWNLOAD-SUCCESS-010",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:331-345",
+      "trigger": "download success: incomplete files ignored, exact notice recorded, no real file",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(notifyDownloads,true)"
+          ]
+        },
+        "extras": {
+          "download": {
+            "observed": [
+              "partial.crdownload",
+              "draft.tmp",
+              "note.txt"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=true|observed=3|ignored=2|last=note.txt",
+          "extras-download-notice|app=Unduhan|title=Berkas selesai|body=note.txt",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "download-observe|name=partial.crdownload|ignored=true|file_touched=false",
+          "download-observe|name=draft.tmp|ignored=true|file_touched=false",
+          "download-observe|name=note.txt|ignored=false|file_touched=false"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "note.txt",
+          "resume_offer": false,
+          "notice_lines": [
+            "Unduhan|Berkas selesai|note.txt"
+          ],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-DOWNLOAD-EMPTY-011",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:338; src/main/settings.ts:178",
+      "trigger": "download empty: notifyDownloads=false fabricates no file state",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": []
+        },
+        "extras": {
+          "download": {
+            "observed": [
+              "note.txt"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=1|ignored=0|last=",
+          "extras-resume|observed=false|away_min=-|threshold_min=5|enabled=false|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "download-observe|name=note.txt|ignored=false|file_touched=false"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-RESUME-SUCCESS-012",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:384-392; src/renderer/renderer.ts:619-637; src/renderer/index.html:202-203",
+      "trigger": "resume success: exact service prompt, notice body and action labels",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(notifyResumeMusic,true)"
+          ]
+        },
+        "extras": {
+          "resume": {
+            "observed": true,
+            "away_minutes": 12
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=true|away_min=12|threshold_min=5|enabled=true|offer=true",
+          "extras-resume-notice|app=Musik|title=Lanjutkan musik?|body=Anda pergi 12 menit. Putar ulang dari panel Music.",
+          "extras-service|text=Kembali online. Lanjutkan musik?|status=Ada tawaran untuk melanjutkan musik.|action=Lanjutkan musik|dismiss=Abaikan",
+          "resume-observe|away_min=12|device_event=false"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "Ada tawaran untuk melanjutkan musik.",
+          "service_text": "Kembali online. Lanjutkan musik?",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": true,
+          "notice_lines": [
+            "Musik|Lanjutkan musik?|Anda pergi 12 menit. Putar ulang dari panel Music."
+          ],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-RESUME-EMPTY-013",
+      "panel": "Today / Services",
+      "source_pointer": "src/main/extras.ts:386-388",
+      "trigger": "resume empty: sub-threshold absence offers nothing",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(notifyResumeMusic,true)"
+          ]
+        },
+        "extras": {
+          "resume": {
+            "observed": true,
+            "away_minutes": 4.5
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=true|away_min=4.5|threshold_min=5|enabled=true|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "resume-observe|away_min=4.5|device_event=false"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-RESUME-DISMISS-014",
+      "panel": "Today / Services",
+      "source_pointer": "src/renderer/renderer.ts:633-637; src/main/extras.ts:394-397",
+      "trigger": "resume action: dismiss clears the offer without touching media state",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(notifyResumeMusic,true)",
+            "ResumeDismiss"
+          ]
+        },
+        "extras": {
+          "resume": {
+            "observed": true,
+            "away_minutes": 12
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "extras_fingerprint": [
+          "extras-native|note=native: recorded request/parse adapters in gates; no live Open-Meteo/iCal fetch, no real Downloads watcher, no OS notification and no device lock event; notice lines are exact strings, never delivered",
+          "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+          "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000",
+          "extras-weather|enabled=false|attempts=0|state=disabled|status=200|error=|value=-",
+          "extras-weather-display|text=",
+          "extras-calendar|enabled=false|attempts=0|state=disabled|status=200|error=|events=0",
+          "extras-calendar-display|text=",
+          "extras-download|enabled=false|observed=0|ignored=0|last=",
+          "extras-resume|observed=true|away_min=12|threshold_min=5|enabled=true|offer=false",
+          "extras-service|text=|status=|action=Lanjutkan musik|dismiss=Abaikan",
+          "resume-observe|away_min=12|device_event=false",
+          "resume-dismiss|offer_cleared=true"
+        ],
+        "extras_strings": {
+          "weather_text": "",
+          "next_event_text": "",
+          "weather_status": "Cuaca belum dimuat.",
+          "calendar_status": "Tidak ada agenda mendatang.",
+          "resume_status": "",
+          "service_text": "",
+          "service_action": "Lanjutkan musik",
+          "service_dismiss": "Abaikan",
+          "last_download": "",
+          "resume_offer": false,
+          "notice_lines": [],
+          "request_lines": [
+            "weather-request|city=Jakarta|url=https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current=temperature_2m,weather_code&forecast_days=1&timezone=auto|refresh_ms=600000",
+            "calendar-request|url=|refresh_ms=600000|max_events=40|slack_ms=60000|online_refresh_ms=15000"
+          ]
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "EXTRAS-TODAY-INTEGRATION-015",
+      "panel": "Expanded/Today-extras",
+      "source_pointer": "src/renderer/panels.ts:780-810; src/renderer/expanded_ui.rs Today; src/main/extras.ts:258-310",
+      "trigger": "fixed 2026-11-21 09:41; weather + iCal fixtures feed the exact Today weather and agenda strings through canonical AppState",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(weatherEnabled,true)",
+            "SetText(calendarIcalUrl,https://example.test/basic.ics)",
+            "Open",
+            "SelectTab(today)"
+          ]
+        },
+        "extras": {
+          "weather": {
+            "attempted": true,
+            "http_status": 200,
+            "body": "{\"current\":{\"temperature_2m\":28.6,\"weather_code\":0}}"
+          },
+          "calendar": {
+            "attempted": true,
+            "http_status": 200,
+            "body": "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261122T010000Z\nSUMMARY:Rapat pagi\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20261121T230000Z\nSUMMARY:Malam\nEND:VEVENT\nEND:VCALENDAR\n"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 242
+        },
+        "active_tab": "today",
+        "today_strings": {
+          "cal_date": "Sab, 21 November 2026",
+          "cal_city": "● Jakarta",
+          "cal_month": "November 2026",
+          "week_header": "Mon Tue Wed Thu Fri Sat Sun",
+          "holiday_agenda": "Tidak ada acara. Libur Natal - Jum, 25 Des (34 hari lagi) Hari libur keagamaan mengikuti kalender resmi.",
+          "task_count": "0 tugas",
+          "tasks_empty": "No tasks yet",
+          "weather": "29°C · Cerah",
+          "next_event": "13j19m lagi · Malam · 23.00"
+        },
+        "persisted_last_tab": "today"
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     }

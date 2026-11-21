@@ -17,6 +17,7 @@ mod app_state;
 mod capture;
 mod clock;
 mod controls;
+mod extras;
 mod expanded_ui;
 mod geometry;
 mod golden;
@@ -1161,6 +1162,232 @@ fn self_test_controls(failures: &mut i32) {
     println!("[controls] walk complete: 9 deterministic steps.");
 }
 
+fn extras_fixture(json: &str) -> crate::extras::ExtrasFixture {
+    serde_json::from_str(json).expect("inline extras fixture must parse")
+}
+
+/// Fresh canonical state with an injected external-extras adapter fixture and
+/// deterministic intents. No HTTP request, Downloads watch, OS notice or
+/// device lock event is performed: adapters only report recorded results.
+fn extras_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test extras intent must parse");
+        state.apply(intent);
+    }
+    state.load_extras_fixture(&extras_fixture(fixture_json));
+    state
+}
+
+fn expect_extras(ok: bool, message: &str, failures: &mut i32) {
+    if ok {
+        println!("[extras check] {message}");
+    } else {
+        eprintln!("[FAIL] {message}");
+        *failures += 1;
+    }
+}
+
+/// Print the full immutable extras state for one deterministic step.
+fn check_extras_step(label: &str, snapshot: &app_state::FrameSnapshot, failures: &mut i32) {
+    let e = &snapshot.extras;
+    println!(
+        "[extras {}] weather='{}' calendar='{}' download='{}' resume={} notices={}",
+        label, e.weather_text, e.next_event_text, e.last_download,
+        if e.resume_offer { "offered" } else { "none" }, e.notice_lines.len()
+    );
+    println!(
+        "[extras {}] weather_status='{}' calendar_status='{}' service='{}'",
+        label, e.weather_status, e.calendar_status, e.service_text
+    );
+    for line in &e.lines {
+        println!("[extras {}] {}", label, line);
+    }
+    let _ = failures;
+}
+
+/// Deterministic external-extras walk (issue #22). Kept in its own helper so
+/// debug builds do not allocate another large stack frame in `self_test`.
+fn self_test_extras(failures: &mut i32) {
+    println!("------------------------------------------------------------");
+    println!("[self-test] Extras: weather success/empty/malformed/offline -> iCal success/empty/failure -> downloads -> resume -> dismiss");
+
+    // 01 Open-Meteo success: exact 29°C · Cerah, request URL recorded.
+    {
+        let s = extras_self_test_state(
+            r#"{"weather":{"attempted":true,"http_status":200,"body":"{\"current\":{\"temperature_2m\":28.6,\"weather_code\":0}}"}}"#,
+            &["SetBool(weatherEnabled,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("01-weather-clear", &snap, failures);
+        expect_extras(snap.extras.weather_text == "29°C · Cerah", "weather success renders '29°C · Cerah'", failures);
+        expect_extras(
+            snap.extras.request_lines[0].contains("latitude=-6.2088&longitude=106.8456")
+                && snap.extras.request_lines[0].contains("forecast_days=1&timezone=auto"),
+            "weather request URL follows the Open-Meteo contract",
+            failures,
+        );
+    }
+
+    // 02 Rain alert: exact Hujan description and recorded (not delivered) notice.
+    {
+        let s = extras_self_test_state(
+            r#"{"weather":{"attempted":true,"http_status":200,"body":"{\"current\":{\"temperature_2m\":24.4,\"weather_code\":61}}"}}"#,
+            &["SetBool(weatherEnabled,true)", "SetBool(weatherRainAlert,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("02-weather-rain", &snap, failures);
+        expect_extras(snap.extras.weather_text == "24°C · Hujan", "rain code 61 renders '24°C · Hujan'", failures);
+        expect_extras(
+            snap.extras.notice_lines.iter().any(|l| l == "Cuaca|Hujan diperkirakan|Jakarta: 24°C. Bawa payung."),
+            "rain notice is recorded with the exact working-tree body",
+            failures,
+        );
+    }
+
+    // 03 Disabled + 04 not-yet-fetched are honest, distinct empty states.
+    {
+        let s = extras_self_test_state("{}", &[]);
+        let snap = s.snapshot();
+        check_extras_step("03-weather-disabled", &snap, failures);
+        expect_extras(snap.extras.weather_text.is_empty(), "weather disabled stays empty", failures);
+    }
+    {
+        let s = extras_self_test_state("{}", &["SetBool(weatherEnabled,true)"]);
+        let snap = s.snapshot();
+        check_extras_step("04-weather-loading", &snap, failures);
+        expect_extras(snap.extras.weather_text == "Memuat cuaca…", "weather loading uses the exact ellipsis string", failures);
+    }
+
+    // 05 Malformed response + 06 offline are honest failures, never a temp.
+    {
+        let s = extras_self_test_state(
+            r#"{"weather":{"attempted":true,"body":"not json"}}"#,
+            &["SetBool(weatherEnabled,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("05-weather-malformed", &snap, failures);
+        expect_extras(snap.extras.weather_text == "Cuaca tidak tersedia", "malformed weather shows the exact unavailable string", failures);
+        expect_extras(snap.extras.weather_status == "Cuaca: invalid JSON response", "malformed weather keeps an honest error", failures);
+    }
+    {
+        let s = extras_self_test_state(
+            r#"{"weather":{"attempted":true,"error":"offline"}}"#,
+            &["SetBool(weatherEnabled,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("06-weather-offline", &snap, failures);
+        expect_extras(snap.extras.weather_text == "Cuaca tidak tersedia", "offline weather shows the exact unavailable string", failures);
+        expect_extras(snap.extras.weather_status == "Cuaca: offline", "offline weather keeps the recorded error", failures);
+    }
+
+    // 07 iCal success: two VEVENTs sorted; next one uses exact countdown text.
+    {
+        let body = "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261122T010000Z\nSUMMARY:Rapat pagi\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20261121T230000Z\nSUMMARY:Malam\nEND:VEVENT\nEND:VCALENDAR\n";
+        let fixture = format!(r#"{{"calendar":{{"attempted":true,"http_status":200,"body":"{}"}}}}"#, body.replace('\n', "\\n"));
+        let s = extras_self_test_state(
+            &fixture,
+            &["SetText(calendarIcalUrl,https://example.test/basic.ics)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("07-ical-success", &snap, failures);
+        expect_extras(snap.extras.next_event_text == "13j19m lagi · Malam · 23.00", "next iCal event renders the exact agenda string", failures);
+        expect_extras(snap.extras.calendar_status == "Agenda berikutnya: Malam.", "calendar status names the next event", failures);
+    }
+
+    // 08 Empty feed URL + 09 failed feed are honest.
+    {
+        let s = extras_self_test_state("{}", &[]);
+        let snap = s.snapshot();
+        check_extras_step("08-ical-empty", &snap, failures);
+        expect_extras(snap.extras.next_event_text.is_empty(), "no iCal URL leaves the agenda empty", failures);
+        expect_extras(snap.extras.calendar_status == "Tidak ada agenda mendatang.", "no iCal URL uses the exact empty status", failures);
+    }
+    {
+        let s = extras_self_test_state(
+            r#"{"calendar":{"attempted":true,"error":"offline"}}"#,
+            &["SetText(calendarIcalUrl,https://example.test/basic.ics)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("09-ical-failure", &snap, failures);
+        expect_extras(snap.extras.next_event_text == "Agenda gagal dimuat: offline", "failed iCal feed shows the exact prefix", failures);
+        expect_extras(snap.extras.calendar_status == "Tidak ada agenda mendatang. Agenda: offline", "failed feed keeps an honest status", failures);
+    }
+
+    // 10 Downloads success: .crdownload/.tmp ignored, exact notice recorded.
+    {
+        let s = extras_self_test_state(
+            r#"{"download":{"observed":["partial.crdownload","draft.tmp","note.txt"]}}"#,
+            &["SetBool(notifyDownloads,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("10-download-success", &snap, failures);
+        expect_extras(snap.extras.last_download == "note.txt", "only a completed file becomes lastDownload", failures);
+        expect_extras(
+            snap.extras.notice_lines.iter().any(|l| l == "Unduhan|Berkas selesai|note.txt"),
+            "download notice uses the exact working-tree strings",
+            failures,
+        );
+    }
+
+    // 11 Downloads disabled: no file state claimed.
+    {
+        let s = extras_self_test_state(
+            r#"{"download":{"observed":["note.txt"]}}"#,
+            &[],
+        );
+        let snap = s.snapshot();
+        check_extras_step("11-download-disabled", &snap, failures);
+        expect_extras(snap.extras.last_download.is_empty(), "disabled downloads claim no file", failures);
+    }
+
+    // 12 Resume success: exact prompt/body. 13 short absence: no offer.
+    {
+        let s = extras_self_test_state(
+            r#"{"resume":{"observed":true,"away_minutes":12}}"#,
+            &["SetBool(notifyResumeMusic,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("12-resume-success", &snap, failures);
+        expect_extras(snap.extras.resume_offer, "a 12-minute absence offers resume", failures);
+        expect_extras(snap.extras.service_text == "Kembali online. Lanjutkan musik?", "resume uses the exact service-bar text", failures);
+        expect_extras(
+            snap.extras.notice_lines.iter().any(|l| l == "Musik|Lanjutkan musik?|Anda pergi 12 menit. Putar ulang dari panel Music."),
+            "resume notice uses the exact working-tree body",
+            failures,
+        );
+        expect_extras(snap.extras.service_action == "Lanjutkan musik" && snap.extras.service_dismiss == "Abaikan", "resume actions use exact labels", failures);
+    }
+    {
+        let s = extras_self_test_state(
+            r#"{"resume":{"observed":true,"away_minutes":4.5}}"#,
+            &["SetBool(notifyResumeMusic,true)"],
+        );
+        let snap = s.snapshot();
+        check_extras_step("13-resume-short", &snap, failures);
+        expect_extras(!snap.extras.resume_offer, "a sub-5-minute absence stays honest", failures);
+    }
+
+    // 14 Dismiss/accept intents clear the offer without touching media state.
+    {
+        let mut s = extras_self_test_state(
+            r#"{"resume":{"observed":true,"away_minutes":12}}"#,
+            &["SetBool(notifyResumeMusic,true)"],
+        );
+        s.apply(Intent::parse("ResumeDismiss").expect("dismiss must parse"));
+        let snap = s.snapshot();
+        check_extras_step("14-resume-dismissed", &snap, failures);
+        expect_extras(!snap.extras.resume_offer, "ResumeDismiss clears the offer", failures);
+    }
+
+    println!("[extras] walk complete: 14 deterministic steps; no live request, file, notice or device event.");
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -1802,9 +2029,10 @@ fn self_test(frames: u32) -> i32 {
     // that overflowed before RenderHost::new could create the D3D11 device.
     self_test_os_panels(&mut failures);
     self_test_controls(&mut failures);
+    self_test_extras(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + 14 Extras steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
@@ -1819,6 +2047,8 @@ fn self_test(frames: u32) -> i32 {
         println!("[NOTE] Capture: matrix/self-test use deterministic fixture pixels, not live desktop pixels; live GDI capture and the D3D11 glass seam only run in the interactive Windows shell. No MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.");
         println!("[PASS] Controls: exact panel/Keys strings, registered hotkeys and conflicts, relative media keys, DDC/CI success/unsupported, Clean RAM success/failure, CPU/RAM strip and intent-only tiles; no real OS capability is claimed in the gates.");
         println!("[NOTE] Controls: matrix/self-test use fixture adapters; no real RegisterHotKey, keybd_event, GetMonitorBrightness/SetMonitorBrightness or EmptyWorkingSet call is made in the gates. Unsupported monitors report unsupported and failed Clean RAM reports zero freed bytes.");
+        println!("[PASS] External extras: exact weather/iCal/download/resume strings and recorded request/parse contracts; success, empty/loading and failure states are honest with no fabricated response, file, notice or device event.");
+        println!("[NOTE] Extras: no live Open-Meteo or iCal request, no real Downloads watcher, no OS notification and no device lock event in the gates; notice lines are exact recorded strings, and nondeterministic V8 JSON syntax text becomes the honest native string 'invalid JSON response'.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
