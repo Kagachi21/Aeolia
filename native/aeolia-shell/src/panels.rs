@@ -10,9 +10,10 @@
 //!     `src/renderer/panels.ts:6-89,780-810`, `src/renderer/renderer.ts:1301-1319`
 //!
 //! Native Content Parity keeps the labels/order exactly. Today, the grid,
-//! Music/Sholat and the six utility panels A (issue #19) are fixture-backed;
-//! the remaining surfaces stay honest stubs. No panel in this module fabricates
-//! meeting, media, download, weather, clipboard or file data.
+//! Music/Sholat, the six utility panels A (issue #19), Capture (issue #20) and
+//! Controls (issue #21) are fixture-backed; the remaining surfaces stay honest
+//! stubs. No panel in this module fabricates meeting, media, download,
+//! weather, clipboard, file or OS capability data.
 
 use crate::clock::{ClockSnapshot, DAYS_SHORT_ID, MONTHS_ID, MONTHS_SHORT_ID};
 
@@ -154,7 +155,8 @@ impl PanelId {
             | Self::Timer
             | Self::Reminders
             | Self::Water
-            | Self::Capture => "IMPLEMENTED",
+            | Self::Capture
+            | Self::Controls => "IMPLEMENTED",
             _ => "STUB",
         }
     }
@@ -184,6 +186,8 @@ impl PanelId {
             Self::Water => 12 * LINE,              // 216 (head + track + schedule + 4 steppers + actions)
             // Issue #20 Capture: four tiles + hint/status row + folder row.
             Self::Capture => 6 * LINE,             // 108
+            // Issue #21 Controls: two wells + five tiles + strip + hint.
+            Self::Controls => 8 * LINE,            // 144
             _ => 3 * LINE,                         // 54 (honest stub)
         }
     }
@@ -405,6 +409,7 @@ mod tests {
                     | PanelId::Reminders
                     | PanelId::Water
                     | PanelId::Capture
+                    | PanelId::Controls
             );
             assert_eq!(
                 id.native_status(),

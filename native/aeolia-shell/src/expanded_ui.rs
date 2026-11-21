@@ -7,6 +7,7 @@
 
 use crate::app_state::{FrameSnapshot, InputEvent, Intent};
 use crate::capture::CaptureIntent;
+use crate::controls::{ControlsIntent, HotkeyKey};
 use crate::panels::{self, PanelId};
 use crate::settings::{SettingIntent, SettingsPage};
 use crate::utility::UtilityIntent;
@@ -76,6 +77,7 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
                 Some(PanelId::Reminders) => draw_reminders(ui, snapshot, &mut intents),
                 Some(PanelId::Water) => draw_water(ui, snapshot, &mut intents),
                 Some(PanelId::Capture) => draw_capture(ui, snapshot, &mut intents),
+                Some(PanelId::Controls) => draw_controls(ui, snapshot, &mut intents),
                 Some(_) => draw_stub(ui, snapshot),
                 None => {
                     ui.label("Expanded Mode");
@@ -542,6 +544,76 @@ fn draw_capture(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<I
     ui.small(&c.record_note);
 }
 
+/// Draw the Controls panel from the immutable fixture-backed snapshot (issue #21).
+/// Every widget emits a `ControlsIntent`; nothing here writes canonical state,
+/// claims a real hotkey registration or synthesizes an OS keystroke.
+fn draw_controls(ui: &mut egui::Ui, snapshot: &FrameSnapshot, intents: &mut Vec<Intent>) {
+    let c = &snapshot.controls;
+    ui.strong(&c.tab_label);
+    ui.horizontal(|ui| {
+        ui.label(&c.brightness_label);
+        ui.label(&c.brightness_value);
+        if c.brightness_disabled {
+            ui.small("DDC/CI unsupported");
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(&c.volume_label);
+        ui.label(&c.volume_value);
+        if ui.small_button(&c.mute_label).clicked() {
+            intents.push(Intent::Controls(ControlsIntent::Mute));
+        }
+    });
+    ui.horizontal(|ui| {
+        for (label, uri) in &c.tiles {
+            if uri.is_empty() {
+                continue;
+            }
+            if ui.small_button(label).clicked() {
+                intents.push(Intent::Controls(ControlsIntent::SettingsTile(uri.clone())));
+            }
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.label(&c.cpu_text);
+        ui.label(&c.ram_text);
+        if ui.button(&c.clean_ram_label).clicked() {
+            intents.push(Intent::Controls(ControlsIntent::CleanRam));
+        }
+    });
+    ui.small(&c.hint);
+    ui.separator();
+    ui.small(crate::controls::KEYS_SECTION);
+    for (key, combo, label, hint) in [
+        (
+            HotkeyKey::Open,
+            &c.hotkey_open,
+            crate::controls::HOTKEY_OPEN_LABEL,
+            crate::controls::HOTKEY_OPEN_HINT,
+        ),
+        (
+            HotkeyKey::PlayPause,
+            &c.hotkey_play,
+            crate::controls::HOTKEY_PLAY_LABEL,
+            crate::controls::HOTKEY_PLAY_HINT,
+        ),
+        (
+            HotkeyKey::Capture,
+            &c.hotkey_capture,
+            crate::controls::CAPTURE_ROW_LABEL,
+            crate::controls::CAPTURE_ROW_HINT,
+        ),
+    ] {
+        let result = c.hotkey_results.get(key.token()).map(String::as_str).unwrap_or("-");
+        let button = ui.small_button(format!("{label} ({combo}) [{result}]"));
+        if button.on_hover_text(hint).clicked() {
+            intents.push(Intent::Controls(ControlsIntent::HotkeyFire(key)));
+        }
+    }
+    ui.small(crate::controls::SYSTEM_NOTE);
+    ui.small(crate::controls::NATIVE_NOTE);
+}
+
 fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
     if let Some(e) = &snapshot.expanded {
         ui.heading(e.active_tab.grid_label());
@@ -662,6 +734,19 @@ mod tests {
             let result = draw(&ctx, &snapshot(tab), &[]);
             assert!(result.intents.is_empty(), "{} must be inert without input", tab.token());
         }
+    }
+
+    #[test]
+    fn controls_panel_renders_without_emitting_intents() {
+        let ctx = egui::Context::default();
+        let snap = snapshot(PanelId::Controls);
+        assert_eq!(snap.controls.tab_label, "Controls");
+        assert_eq!(snap.controls.brightness_value, "50");
+        assert_eq!(snap.controls.volume_value, "50");
+        assert_eq!(snap.controls.clean_ram_label, "Clear RAM");
+        assert!(snap.controls.brightness_disabled);
+        let result = draw(&ctx, &snap, &[]);
+        assert!(result.intents.is_empty());
     }
 
     #[test]

@@ -16,6 +16,7 @@
 mod app_state;
 mod capture;
 mod clock;
+mod controls;
 mod expanded_ui;
 mod geometry;
 mod golden;
@@ -956,6 +957,210 @@ fn self_test_os_panels(failures: &mut i32) {
 
 }
 
+
+/// Parse an inline Controls fixture. Missing fields resolve to the honest
+/// defaults: unsupported brightness, registered hotkeys, no freed bytes.
+fn controls_fixture(json: &str) -> crate::controls::ControlsFixture {
+    serde_json::from_str(json).expect("inline Controls fixture must parse")
+}
+
+/// Fresh canonical state with an injected Controls / OS-adapter fixture and
+/// deterministic intents. No keystroke, monitor query or working-set trim is
+/// performed: adapters only report fixture results to `AppState::apply`.
+fn controls_self_test_state(fixture_json: &str, intents: &[&str]) -> AppState {
+    let mut state = AppState::with_fixture(
+        GeometrySettings::default(),
+        DETERMINISTIC_MONITOR,
+        1.0,
+        vec![ClockSnapshot { year: 2026, month: 11, day: 21, hour: 9, minute: 41 }],
+    );
+    state.load_controls_fixture(&controls_fixture(fixture_json));
+    for token in intents {
+        let intent = Intent::parse(token).expect("hard-coded self-test Controls intent must parse");
+        state.apply(intent);
+    }
+    state
+}
+
+/// Print the full immutable Controls state for one deterministic step, then
+/// let the harness assert exact facts through the same snapshot the renderer
+/// reads (issue #21).
+fn check_controls_step(label: &str, snapshot: &app_state::FrameSnapshot, failures: &mut i32) {
+    let c = &snapshot.controls;
+    println!(
+        "[controls {}] panel tab='{}' brightness={}/{} value={} disabled={} volume={}",
+        label, c.tab_label,
+        if c.brightness_supported { "supported" } else { "unsupported" },
+        c.brightness_value, c.brightness_value, c.brightness_disabled, c.volume_value
+    );
+    println!(
+        "[controls {}] strip cpu={} ram={} clean='{}' hint='{}'",
+        label, c.cpu_text, c.ram_text, c.clean_ram_label, c.hint
+    );
+    println!("[controls {}] tiles={:?}", label, c.tiles);
+    println!(
+        "[controls {}] hotkeys open={} play={} capture={}",
+        label, c.hotkey_open, c.hotkey_play, c.hotkey_capture
+    );
+    for (key, result) in &c.hotkey_results {
+        println!("[controls {}] hotkey-result {}='{}'", label, key, result);
+    }
+    println!(
+        "[controls {}] media='{}' clean='{}' stats='{}' external_intents={:?}",
+        label, c.media_last, c.clean_last, c.stats_last, c.open_external_intents
+    );
+    for line in &c.lines {
+        println!("[controls {}] {}", label, line);
+    }
+    let _ = failures;
+}
+
+/// Deterministic Controls walk (issue #21). Kept in its own helper function so
+/// debug builds do not allocate another large stack frame in `self_test`.
+fn self_test_controls(failures: &mut i32) {
+    println!("------------------------------------------------------------");
+    println!("[self-test] Controls: defaults -> hotkeys -> conflicts -> media keys -> DDC/CI -> Clean RAM -> stats");
+
+    // 01 exact defaults, including the honest unsupported brightness state.
+    let s = controls_self_test_state("{}", &[]);
+    let snap = s.snapshot();
+    check_controls_step("01-default", &snap, failures);
+    let c = &snap.controls;
+    if c.tab_label != "Controls" || c.brightness_value != "50" || c.volume_value != "50"
+        || c.cpu_text != "-" || c.ram_text != "-" || c.clean_ram_label != "Clear RAM"
+        || !c.brightness_disabled
+    {
+        eprintln!("[controls] FAIL exact default panel strings / unsupported brightness");
+        *failures += 1;
+    }
+    if c.tiles != vec![
+        ("Wi-Fi".to_string(), "ms-settings:network-wifi".to_string()),
+        ("Bluetooth".to_string(), "ms-settings:bluetooth".to_string()),
+        ("Night light".to_string(), "ms-settings:nightlight".to_string()),
+        ("Focus".to_string(), "ms-settings:quiethours".to_string()),
+        ("Mute".to_string(), String::new()),
+    ] {
+        eprintln!("[controls] FAIL tile labels or ms-settings targets");
+        *failures += 1;
+    }
+    if c.hotkey_open != "Ctrl+Alt+N" || c.hotkey_play != "Ctrl+Alt+P"
+        || c.hotkey_capture != "Ctrl+Shift+S"
+    {
+        eprintln!("[controls] FAIL default global accelerator strings");
+        *failures += 1;
+    }
+
+    // 02 all three registered accelerators fire.
+    let s = controls_self_test_state("{}", &[
+        "HotkeyFire(open)", "HotkeyFire(play_pause)", "HotkeyFire(capture)",
+    ]);
+    let snap = s.snapshot();
+    check_controls_step("02-hotkeys-fired", &snap, failures);
+    for key in ["open", "play_pause", "capture"] {
+        if snap.controls.hotkey_results.get(key).map(String::as_str) != Some("fired") {
+            eprintln!("[controls] FAIL {key} did not fire through the registered adapter");
+            *failures += 1;
+        }
+    }
+
+    // 03 a conflict is honest: no accelerator fires.
+    let s = controls_self_test_state(r#"{"open_binding":{"registration":"conflict"}}"#, &[
+        "HotkeyFire(open)",
+    ]);
+    let snap = s.snapshot();
+    check_controls_step("03-hotkey-conflict", &snap, failures);
+    if !snap.controls.hotkey_results["open"].contains("unregistered") {
+        eprintln!("[controls] FAIL conflicting hotkey must stay honestly unregistered");
+        *failures += 1;
+    }
+
+    // 04 media keys are relative and never synthesize a real keystroke.
+    let s = controls_self_test_state("{}", &["VolumeUp(2)", "VolumeDown(4)", "Mute"]);
+    let snap = s.snapshot();
+    check_controls_step("04-media-keys", &snap, failures);
+    if snap.controls.volume_value != "46" {
+        eprintln!("[controls] FAIL relative media-key volume arithmetic");
+        *failures += 1;
+    }
+    for vk in ["0xaf", "0xae", "0xad"] {
+        if !snap.controls.lines.iter().any(|l| l.contains(vk)) {
+            eprintln!("[controls] FAIL missing media virtual key {vk}");
+            *failures += 1;
+        }
+    }
+    if snap.controls.lines.iter().any(|l| l.contains("real_keystroke=true")) {
+        eprintln!("[controls] FAIL self-test must never claim a real keystroke");
+        *failures += 1;
+    }
+
+    // 05 a DDC/CI-capable fixture reports and writes a real-looking percent.
+    let s = controls_self_test_state(
+        r#"{"brightness":{"supported":true,"current":60,"min":0,"max":100}}"#,
+        &["BrightnessRead", "BrightnessSet(80)"],
+    );
+    let snap = s.snapshot();
+    check_controls_step("05-brightness-supported", &snap, failures);
+    if snap.controls.brightness_value != "80" || snap.controls.brightness_disabled {
+        eprintln!("[controls] FAIL supported DDC/CI brightness outcome");
+        *failures += 1;
+    }
+
+    // 06 unsupported monitor: no fake brightness support or value.
+    let s = controls_self_test_state("{}", &["BrightnessSet(80)"]);
+    let snap = s.snapshot();
+    check_controls_step("06-brightness-unsupported", &snap, failures);
+    if snap.controls.brightness_value != "50" || !snap.controls.brightness_disabled
+        || !snap.controls.lines.iter().any(|l| l.contains("unsupported: monitor has no DDC/CI"))
+    {
+        eprintln!("[controls] FAIL unsupported brightness must stay honest");
+        *failures += 1;
+    }
+
+    // 07 Clean RAM success reports the actual bytes from the fixture adapter.
+    let s = controls_self_test_state(
+        r#"{"clean_ram":{"ok":true,"freed_mb":42,"trimmed":5,"denied":2}}"#,
+        &["CleanRam"],
+    );
+    let snap = s.snapshot();
+    check_controls_step("07-clean-ram-success", &snap, failures);
+    if snap.controls.clean_ram_label != "42 MB freed"
+        || !snap.controls.clean_last.contains("freed_mb=42")
+    {
+        eprintln!("[controls] FAIL Clean RAM success must report actual freed bytes");
+        *failures += 1;
+    }
+
+    // 08 adapter failure reverts to the default label with no byte claim.
+    let s = controls_self_test_state("{}", &["CleanRam"]);
+    let snap = s.snapshot();
+    check_controls_step("08-clean-ram-failed", &snap, failures);
+    if snap.controls.clean_ram_label != "Clear RAM"
+        || !snap.controls.clean_last.contains("outcome=failed|freed_mb=0")
+    {
+        eprintln!("[controls] FAIL Clean RAM failure must not fabricate freed bytes");
+        *failures += 1;
+    }
+
+    // 09 CPU/RAM strip came from the fixture adapter, and ms-settings tiles
+    // record intent only.
+    let s = controls_self_test_state(
+        r#"{"cpu_percent":42,"ram_used_mb":8397,"ram_total_mb":16384}"#,
+        &["StatsRefresh", "SettingsTile(ms-settings:bluetooth)"],
+    );
+    let snap = s.snapshot();
+    check_controls_step("09-stats-and-tiles", &snap, failures);
+    if snap.controls.cpu_text != "42%" || snap.controls.ram_text != "8.2/16 GB" {
+        eprintln!("[controls] FAIL CPU/RAM strip formatting");
+        *failures += 1;
+    }
+    if !snap.controls.open_external_intents.iter().any(|l| l.contains("shell_execute=false")) {
+        eprintln!("[controls] FAIL ms-settings tile must be intent-only");
+        *failures += 1;
+    }
+
+    println!("[controls] walk complete: 9 deterministic steps.");
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -1596,21 +1801,24 @@ fn self_test(frames: u32) -> i32 {
     // AppState/FrameSnapshot locals, giving debug builds a ~918 KB stack frame
     // that overflowed before RenderHost::new could create the D3D11 device.
     self_test_os_panels(&mut failures);
+    self_test_controls(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
         println!("[PASS] Each Settings page: exact default strings, real intent change, persist/reload, post-change fingerprint.");
         println!("[PASS] Pill content: battery, modes, bar order, greeting, media marquee, mic/cam, meeting + chat grace.");
         println!("[PASS] Notifications: FIFO 4.2 s banner, BANNER_EXTRA widening, mini wake/return, service bar, toast parse, hint/dismissal, notice panel; notices never held in a meeting.");
-        println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, no lrclib/iTunes live calls, no WebAudio/file adhan playback, camera state unverified, mic/cam/meeting are fixture adapters, hotkey registration remains a stub.");
+        println!("[NOTE] Unsupported OS capabilities stay honest: no SMTC media source, no lrclib/iTunes live calls, no WebAudio/file adhan playback, camera state unverified, mic/cam/meeting are fixture adapters; hotkey conflicts, media keys, DDC/CI and Clean RAM are reported by adapters and stay fixture-backed in the gates.");
         println!("[NOTE] Notifications: no live wpndatabase.db, no OS notification permission, no verified foreground focus, no inline reply, no clipboard write and no protocol auto-paste in the native build.");
         println!("[PASS] Utility panels A: exact Web/Shelf/Clipboard/Timer/Reminders/Water strings, intent-only controls and fixture-day reset; no OS state fabricated.");
         println!("[NOTE] Utility: no embedded browser or network request, no real desktop file, no real clipboard write or Ctrl+V auto-paste, no OS notification and no WebAudio/740 Hz playback in the native build.");
         println!("[PASS] Capture: full/area/window wrote real, signature-checked PNGs; cancel/protected/denied/blank/no-window stay honest with no file; glass seam is raw RGBA with no base64; record is an honest NO-GO.");
         println!("[NOTE] Capture: matrix/self-test use deterministic fixture pixels, not live desktop pixels; live GDI capture and the D3D11 glass seam only run in the interactive Windows shell. No MP4/WebM encoder exists and no PNG sequence is ever renamed as a video.");
+        println!("[PASS] Controls: exact panel/Keys strings, registered hotkeys and conflicts, relative media keys, DDC/CI success/unsupported, Clean RAM success/failure, CPU/RAM strip and intent-only tiles; no real OS capability is claimed in the gates.");
+        println!("[NOTE] Controls: matrix/self-test use fixture adapters; no real RegisterHotKey, keybd_event, GetMonitorBrightness/SetMonitorBrightness or EmptyWorkingSet call is made in the gates. Unsupported monitors report unsupported and failed Clean RAM reports zero freed bytes.");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
