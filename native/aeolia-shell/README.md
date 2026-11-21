@@ -13,7 +13,7 @@ if `cargo` is not on PATH):
 
 ```bash
 cargo build                       # runs the shader adapter + hash gate
-cargo test                        # 18 unit tests (geometry, clock, AppState, Golden Matrix)
+cargo test                        # unit tests (geometry, clock, AppState, Golden Matrix)
 cargo run -- --self-test          # deterministic Pill self-test; exits 0 on success
 cargo run -- --self-test --frames 2
 cargo run                         # live Pill: visible topmost HWND, 1 s clock timer, message loop
@@ -28,12 +28,14 @@ CI/QA should use `--self-test`.
 1. **Native process.** One Rust binary, no web runtime. Win32 HWND, D3D11,
    Direct2D/DirectWrite and egui-directx11 only.
 2. **Pill shell.** Frameless `WS_POPUP` window, Per-Monitor V2 DPI awareness,
-   topmost z-order, and Pill click-through via `WS_EX_LAYERED | WS_EX_TRANSPARENT`
-   (plus `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`). The self-test reads back the
-   ex-style bits and fails if topmost or click-through is missing.
+   topmost z-order, and a layered ex-style (`WS_EX_LAYERED`, plus
+   `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW`) with **no `WS_EX_TRANSPARENT`**: the
+   Pill receives mouse events and is the click-to-open target. The self-test
+   reads back the ex-style bits and fails if topmost or layered is missing, or
+   if the window is transparent (click-through).
 3. **DPI/monitor-aware geometry.** Pure `src/geometry.rs` mirrors the current
    native source of truth (`src-tauri/src/geometry.rs` / Electron `bounds.ts`):
-   Pill logical **150x39**, centre/left/right anchor, `edgeMargin`,
+   Pill logical **150x36**, centre/left/right anchor, `edgeMargin`,
    `islandScale` (`auto` = width/1920 clamped 75–130), drag offset, monitor
    clamp with signed origins, and one logical→physical rounding at the boundary.
 4. **One canonical state owner.** `src/app_state.rs` owns state, settings,
@@ -62,10 +64,11 @@ CI/QA should use `--self-test`.
 
 ```
 [shader] build status = COMPILED        [shader] candy variant = COMPILED
-[window] topmost=true click_through(layered+transparent)=true
+[window] topmost=true layered=true click_through=false no_activate=true tool_window=true thick_frame=false
+[geometry] initial physical LogicalRect { x: 885, y: 4, width: 150, height: 36 }
 [device] driver=HARDWARE feature_level=0xb000  egui renderer initialized=true
 [golden] PASS PILL-CLOCK-001 ... PILL-CLOCK-004
-[frame N] glass=DRAWN d2d=DRAWN egui=SKIPPED (Pill is click-through) Present(hr=0x00000000)
+[frame N] mode=Pill click_through=false egui_input=false egui_render=SKIPPED clock=... | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) Present(hr=0x00000000)
 [PASS] self-test complete: 4 deterministic Pill frames, all stages executed.
 ```
 
@@ -82,28 +85,15 @@ CI/QA should use `--self-test`.
   ships no ICU locale data; full locale-data support (other locales, calendar
   variants) is future work. The current default is faithful, including `Mei`,
   `Agu`, `Okt`.
-- **Pill height 39 vs settings default 36 (contract conflict flagged).** The
-  working-tree default is `pill: {width:150, height:36}` (`src/main/settings.ts:120`).
-  The Electron tree deliberately drops `WS_THICKFRAME` (`main.ts:107-109,130`,
-  `thinFrame.ts:26-31`) to escape Windows' 39 px `SM_CYMINTRACK` clamp, while a
-  throwaway QA probe (`_probe-clickthrough.js`) still observes a 39 px window.
-  The Tauri port floors **only the Pill** height at 39
-  (`src-tauri/src/geometry.rs:89`, `.max(39)`); the 14 px `mini` notch is not
-  floored there. This crate implements the ticket's explicit **effective
-  150x39** target via the single `PILL_LOGICAL_HEIGHT` constant, so accepting a
-  36 px rule later is a one-line change. Needs one acceptance decision.
-- **Click-through policy discrepancy (contract conflict flagged).** Issue #11
-  and spec story 17 require Pill click-through; the working tree is unambiguous
-  the other way: `syncClickThrough(state)` calls `setClickThrough(state === 'mini')`
-  (`src/main/main.ts:356-368`), with the Pill body being the click-to-open target
-  and Mic/Cam capsules needing real clicks. This crate follows the ticket
-  requirement (Pill = layered + transparent) and flags the divergence for
-  acceptance sign-off, so QA asserts one consistent contract rather than
-  silently drifting from parity. Live mouse pass-through on a layered swap-chain
-  window still needs a human check; the self-test verifies the style bits, not
-  the desktop hit result.
+- **Mini/notch behavior is out of scope for ticket #11.** The working-tree
+  click-through contract gates it on the `mini` state only and is recorded in
+  ADR-0007, "Click-through and geometry oracle follow the working tree"
+  (`docs/adr/0007-clickthrough-and-geometry-oracle.md`): Pill and Expanded are
+  **not** click-through, so no `WS_EX_TRANSPARENT` is set. Cross-process hit
+  testing is not asserted here; the self-test verifies ex-style bits and the
+  150x36 client height, not the desktop hit result.
 - **Swap chain resize / device loss** are out of scope; the self-test keeps a
-  fixed 150x39 back buffer while the pure probe verifies alternate geometry
+  fixed 150x36 back buffer while the pure probe verifies alternate geometry
   outcomes.
 - **Desktop capture** is not implemented; the glass pass samples the same
   procedural 64x64 gradient the validated prototype used. See ADR-0005.

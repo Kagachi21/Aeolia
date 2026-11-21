@@ -271,7 +271,7 @@ mod tests {
     #[test]
     fn golden_probe_detects_a_wrong_state_outcome() {
         let mut matrix = load();
-        matrix.rows[0].expected.click_through = false;
+        matrix.rows[0].expected.click_through = true; // Pill must be non-click-through
         let results = evaluate_all(&matrix);
         assert!(!results[0].passed());
         assert!(results[0].failures.iter().any(|f| f.contains("click_through")));

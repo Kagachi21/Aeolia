@@ -11,7 +11,7 @@
 //!   * shader resource views need an explicit D3D11_TEX2D_SRV { MipLevels: 1 };
 //!   * fxc DXBC (not dxc DXIL) is required for D3D11 shader creation.
 
-use crate::app_state::{FrameSnapshot, IslandMode};
+use crate::app_state::FrameSnapshot;
 use crate::geometry::PhysicalRect;
 use std::mem;
 use windows::core::{w, Interface, Result};
@@ -577,9 +577,9 @@ impl RenderHost {
             let d2d_draw = "DRAWN";
 
             // 4. egui: initialized on the shared device, but drawn ONLY in
-            //    Expanded Mode (ticket #03). Pill is click-through: no input,
-            //    no run_ui, no render. This ticket only produces Pill frames.
-            let egui_draw = if snapshot.mode == IslandMode::Expanded && snapshot.mode.egui_input() {
+            //    Expanded Mode (ticket #03). Pill neither feeds input nor
+            //    renders egui. This ticket only produces Pill frames.
+            let egui_draw = if snapshot.mode.egui_input() {
                 let input = egui::RawInput {
                     screen_rect: Some(egui::Rect::from_min_size(
                         egui::pos2(0.0, 0.0),
@@ -605,7 +605,7 @@ impl RenderHost {
                 )?;
                 "MOUNTED"
             } else {
-                "SKIPPED (Pill is click-through)"
+                "SKIPPED (egui only in Expanded Mode)"
             };
 
             // 5. Present on the same swap chain.

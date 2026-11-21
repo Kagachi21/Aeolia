@@ -3,7 +3,7 @@
   "description": "First Golden Matrix rows for the native Clock Pill (issue #11). Each row pins exact user-visible strings and geometry outcomes. Evaluated by native/aeolia-shell/src/golden.rs and printed by `cargo run -- --self-test`.",
   "source_of_truth": {
     "clock_and_date": "src/renderer/renderer.ts:247,305-312 (HH:MM via pad; d MMM via id-ID month:'short')",
-    "geometry": "src-tauri/src/geometry.rs:23-151 and src/main/bounds.ts:77-140 (logical source of truth, 39px pill floor, centre/left/right, edgeMargin, islandScale, monitor clamp)",
+    "geometry": "src-tauri/src/geometry.rs:23-151 and src/main/bounds.ts:77-140 (logical source of truth; working-tree Pill default 150x36 with no universal height floor; centre/left/right, edgeMargin, islandScale, monitor clamp)",
     "locale_gap": "Rust std has no ICU id-ID data; months use an explicit CLDR short-month table in src/clock.rs"
   },
   "rows": [
@@ -22,10 +22,10 @@
         "clock_text": "09:41",
         "date_text": "21 Nov",
         "mode": "Pill",
-        "click_through": true,
+        "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 39 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 39 }
+        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -44,18 +44,18 @@
         "clock_text": "00:05",
         "date_text": "5 Mei",
         "mode": "Pill",
-        "click_through": true,
+        "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 0, "y": 0, "width": 150, "height": 39 },
-        "physical_rect": { "x": 0, "y": 0, "width": 150, "height": 39 }
+        "logical_rect": { "x": 0, "y": 0, "width": 150, "height": 36 },
+        "physical_rect": { "x": 0, "y": 0, "width": 150, "height": 36 }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
     {
       "id": "PILL-CLOCK-003",
       "panel": "Pill",
-      "source_pointer": "src-tauri/src/geometry.rs:104-120 (right anchor), :89 (39px floor)",
-      "trigger": "self-test frame 3; fixed local time 2026-08-17 23:59; right anchor at 130% scale",
+      "source_pointer": "src-tauri/src/geometry.rs:104-120 (right anchor)",
+      "trigger": "self-test frame 3; fixed local time 2026-08-17 23:59; right anchor at 130% scale (150x36 default scales to 195x47)",
       "fixture": {
         "clock": { "year": 2026, "month": 8, "day": 17, "hour": 23, "minute": 59 },
         "settings": { "position": "right", "style": "dynamic", "scale": "130", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
@@ -66,10 +66,10 @@
         "clock_text": "23:59",
         "date_text": "17 Agu",
         "mode": "Pill",
-        "click_through": true,
+        "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 1721, "y": 4, "width": 195, "height": 51 },
-        "physical_rect": { "x": 1721, "y": 4, "width": 195, "height": 51 }
+        "logical_rect": { "x": 1721, "y": 4, "width": 195, "height": 47 },
+        "physical_rect": { "x": 1721, "y": 4, "width": 195, "height": 47 }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     },
@@ -88,10 +88,10 @@
         "clock_text": "12:00",
         "date_text": "1 Okt",
         "mode": "Pill",
-        "click_through": true,
+        "click_through": false,
         "egui": "SKIPPED",
-        "logical_rect": { "x": 626, "y": 4, "width": 113, "height": 29 },
-        "physical_rect": { "x": 783, "y": 5, "width": 141, "height": 36 }
+        "logical_rect": { "x": 626, "y": 4, "width": 113, "height": 27 },
+        "physical_rect": { "x": 783, "y": 5, "width": 141, "height": 34 }
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --self-test"
     }

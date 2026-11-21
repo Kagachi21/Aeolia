@@ -4,7 +4,8 @@
 //! happens once, at the boundary. The algorithm mirrors the current native
 //! (Tauri) `src-tauri/src/geometry.rs` and Electron `src/main/bounds.ts`:
 //!   * `islandScale` auto = round(monitorWidthDip / 1920 * 100), clamped 75..=130;
-//!   * Pill logical size uses the documented 39 px floor (settings default 36);
+//!   * working-tree Pill 150x36 with no universal height floor
+//!     (WS_THICKFRAME is dropped, so the Windows 39 px clamp does not apply);
 //!   * centre / left / right anchor, top gap only for `dynamic`, drag offset,
 //!     then a clamp that keeps the whole window on the current monitor;
 //!   * logical -> physical rounds each field once at the boundary.
@@ -12,12 +13,12 @@
 //! This module is pure (no Win32 calls) so every geometry outcome is testable
 //! without a window. The shell adapter supplies the real monitor + DPI values.
 
-/// Pill logical width from the current default (`src/main/settings.ts:120`).
+/// Working-tree default (`src/main/settings.ts:119-121`): Pill width 150 px.
 pub const PILL_LOGICAL_WIDTH: i64 = 150;
-/// Pill effective logical height. Settings default is 36, but the native port
-/// floors it at 39 (`src-tauri/src/geometry.rs:89`), matching Electron's
-/// frameless-window minimum. This is the "Pill 150x39 logical" target.
-pub const PILL_LOGICAL_HEIGHT: i64 = 39;
+/// Working-tree Pill height: 36 px. Electron drops WS_THICKFRAME
+/// (`src/main/main.ts:107-109`, `thinFrame.ts:26-31`) so the Windows 39 px
+/// SM_CYMINTRACK clamp does not apply; there is no universal 39 px floor.
+pub const PILL_LOGICAL_HEIGHT: i64 = 36;
 const AUTO_BASELINE_PX: i64 = 1920;
 const SCALE_MIN: i64 = 75;
 const SCALE_MAX: i64 = 130;
@@ -163,8 +164,7 @@ pub fn pill_bounds(settings: &GeometrySettings, monitor: MonitorRect) -> Logical
     let settings = settings.clamped();
     let scale_pct = effective_scale_pct(&settings, monitor.width);
     let width = scaled(PILL_LOGICAL_WIDTH, scale_pct);
-    // The 39 px floor is applied to the unscaled height, then scaled once.
-    let height = scaled(PILL_LOGICAL_HEIGHT.max(36), scale_pct);
+    let height = scaled(PILL_LOGICAL_HEIGHT, scale_pct);
 
     let margin = settings.edge_margin.max(0) as i32;
     // Tauri geometry.rs uses integer division for the centre anchor.
@@ -225,9 +225,9 @@ mod tests {
     const PRIMARY: MonitorRect = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
 
     #[test]
-    fn default_center_pill_is_150x39_and_top_anchored() {
+    fn default_center_pill_is_150x36_and_top_anchored() {
         let rect = pill_bounds(&GeometrySettings::default(), PRIMARY);
-        assert_eq!(rect, LogicalRect { x: 885, y: 4, width: 150, height: 39 });
+        assert_eq!(rect, LogicalRect { x: 885, y: 4, width: 150, height: 36 });
     }
 
     #[test]
@@ -255,7 +255,7 @@ mod tests {
             PRIMARY,
         );
         assert_eq!(rect.width, 195); // round(150 * 1.3)
-        assert_eq!(rect.height, 51); // round(39 * 1.3)
+        assert_eq!(rect.height, 47); // round(36 * 1.3), no 39 px floor
         assert_eq!(rect.x, (1920 - 195) / 2); // Tauri integer division: 862
     }
 
@@ -282,16 +282,16 @@ mod tests {
 
     #[test]
     fn logical_to_physical_rounds_once_at_the_boundary() {
-        let rect = LogicalRect { x: 885, y: 4, width: 150, height: 39 };
+        let rect = LogicalRect { x: 885, y: 4, width: 150, height: 36 };
         assert_eq!(
             logical_to_physical(rect, 1.5),
-            PhysicalRect { x: 1328, y: 6, width: 225, height: 59 }
+            PhysicalRect { x: 1328, y: 6, width: 225, height: 54 }
         );
-        assert_eq!(logical_to_physical(rect, 1.0), PhysicalRect { x: 885, y: 4, width: 150, height: 39 });
+        assert_eq!(logical_to_physical(rect, 1.0), PhysicalRect { x: 885, y: 4, width: 150, height: 36 });
     }
 
     #[test]
     fn clamp_physical_preserves_signed_monitor_origins() {
-        assert_eq!(clamp_physical(10_000, -10, (150, 39), (-1920, 0, 1920, 1080)), (-150, 0));
+        assert_eq!(clamp_physical(10_000, -10, (150, 36), (-1920, 0, 1920, 1080)), (-150, 0));
     }
 }

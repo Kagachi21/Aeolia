@@ -24,14 +24,19 @@ impl IslandMode {
         }
     }
 
-    /// Pill is click-through and must not receive egui input. Only Expanded
-    /// Mode mounts the egui renderer (ticket #03); this ticket only draws Pill.
+    /// Working-tree contract (`src/main/main.ts:356-368`,
+    /// `src-tauri/src/events.rs:100-106`, ADR-0007): click-through is gated on
+    /// the `mini` state only, so Pill and Expanded receive mouse events and the
+    /// Pill body is the click-to-open target. Mini/notch behavior is out of
+    /// scope for ticket #11, so no implemented mode is click-through.
     pub fn click_through(self) -> bool {
-        matches!(self, IslandMode::Pill)
+        false
     }
 
+    /// egui is mounted ONLY in Expanded Mode (ADR-0005). Pill does not feed it
+    /// input, regardless of click-through.
     pub fn egui_input(self) -> bool {
-        !self.click_through()
+        matches!(self, IslandMode::Expanded)
     }
 }
 
@@ -177,7 +182,15 @@ mod tests {
     }
 
     #[test]
-    fn initial_state_is_pill_click_through_with_no_egui_input() {
+    fn mode_contract_pill_and_expanded_are_not_click_through_and_only_expanded_uses_egui() {
+        assert!(!IslandMode::Pill.click_through());
+        assert!(!IslandMode::Expanded.click_through());
+        assert!(!IslandMode::Pill.egui_input());
+        assert!(IslandMode::Expanded.egui_input());
+    }
+
+    #[test]
+    fn initial_state_is_pill_without_click_through_or_egui_input() {
         let state = AppState::with_fixture(
             GeometrySettings::default(),
             MonitorRect { x: 0, y: 0, width: 1920, height: 1080 },
@@ -185,7 +198,7 @@ mod tests {
             vec![fixture()],
         );
         assert_eq!(state.mode, IslandMode::Pill);
-        assert!(state.mode.click_through());
+        assert!(!state.mode.click_through());
         assert!(!state.mode.egui_input());
         assert_eq!(state.snapshot().clock_text, "09:41");
         assert_eq!(state.snapshot().date_text, "21 Nov");
@@ -207,6 +220,6 @@ mod tests {
         assert_eq!(state.snapshot().clock_text, "23:59");
         let snap = state.snapshot();
         assert_eq!(snap.logical_rect.width, 150);
-        assert_eq!(snap.logical_rect.height, 39);
+        assert_eq!(snap.logical_rect.height, 36);
     }
 }

@@ -13,7 +13,7 @@ mod golden;
 mod host;
 mod shell;
 
-use app_state::AppState;
+use app_state::{AppState, IslandMode};
 use clock::ClockSnapshot;
 use geometry::{GeometrySettings, IslandPosition, IslandScale, IslandStyle, MonitorRect};
 use host::RenderHost;
@@ -65,7 +65,7 @@ fn self_test(frames: u32) -> i32 {
     shell::set_dpi_awareness();
 
     // Deterministic initial window geometry: default settings on a 1920x1080
-    // monitor at 100% DPI -> logical/physical Pill 150x39 at (885, 4).
+    // monitor at 100% DPI -> logical/physical Pill 150x36 at (885, 4).
     let initial_logical = geometry::pill_bounds(&GeometrySettings::default(), DETERMINISTIC_MONITOR);
     let initial_physical = geometry::logical_to_physical(initial_logical, 1.0);
     println!("[geometry] initial logical  {:?}", initial_logical);
@@ -78,7 +78,9 @@ fn self_test(frames: u32) -> i32 {
             return 2;
         }
     };
-    if let Err(e) = shell::apply_pill_style(hwnd).and_then(|_| shell::apply_physical_bounds(hwnd, initial_physical)) {
+    if let Err(e) = shell::apply_mode_style(hwnd, IslandMode::Pill)
+        .and_then(|_| shell::apply_physical_bounds(hwnd, initial_physical))
+    {
         eprintln!("[FAIL] applying Pill window style/bounds failed: {e}");
         return 2;
     }
@@ -90,24 +92,31 @@ fn self_test(frames: u32) -> i32 {
         }
     };
     println!(
-        "[window] HWND=0x{:x} client={}x{} ex_style=0x{:08x}",
-        window.hwnd, window.client_width, window.client_height, window.ex_style
+        "[window] HWND=0x{:x} client={}x{} ex_style=0x{:08x} style=0x{:08x}",
+        window.hwnd, window.client_width, window.client_height, window.ex_style, window.style
     );
     println!(
-        "[window] topmost={} click_through(layered+transparent)={} no_activate={} tool_window={}",
-        window.topmost,
-        window.layered && window.transparent,
-        window.no_activate,
-        window.tool_window
+        "[window] topmost={} layered={} click_through={} no_activate={} tool_window={} thick_frame={}",
+        window.topmost, window.layered, window.transparent, window.no_activate,
+        window.tool_window, window.thick_frame
     );
     println!(
         "[window] live monitor=({},{}) {}x{} dpi={:.2} (self-test geometry uses deterministic 1920x1080 @ 1.00)",
         window.monitor.x, window.monitor.y, window.monitor.width, window.monitor.height, window.dpi_scale
     );
 
-    // Window-style outcome is a hard gate for this ticket: topmost + click-through.
-    if !(window.topmost && window.layered && window.transparent) {
-        eprintln!("[FAIL] HWND is not topmost + layered/transparent (Pill click-through)");
+    // Hard gates. Pill keeps mouse events: layered but NOT transparent.
+    // WS_THICKFRAME is absent, so Windows' 39 px SM_CYMINTRACK clamp does not
+    // apply; the requested 36 px client height is the real proof.
+    if !(window.topmost && window.layered && !window.transparent) {
+        eprintln!("[FAIL] Pill HWND must be topmost + layered but NOT click-through");
+        return 2;
+    }
+    if window.thick_frame || window.client_height != initial_physical.height as i32 {
+        eprintln!(
+            "[FAIL] 36 px Pill unproven: thick_frame={} client_height={} (expected {})",
+            window.thick_frame, window.client_height, initial_physical.height
+        );
         return 2;
     }
 
@@ -141,7 +150,7 @@ fn self_test(frames: u32) -> i32 {
     }
 
     // Deterministic Pill frames, one per Golden Matrix row fixture. The window
-    // keeps its initial 150x39 swap chain; alternate geometry outcomes are
+    // keeps its initial 150x36 swap chain; alternate geometry outcomes are
     // verified by the pure probe above (no resize gate in this ticket).
     let frame_rows: Vec<&golden::GoldenRow> = matrix.rows.iter().take(frames as usize).collect();
     println!("------------------------------------------------------------");
@@ -174,8 +183,8 @@ fn self_test(frames: u32) -> i32 {
                 if frame.present_hr < 0 {
                     failures += 1;
                 }
-                if frame.egui_draw != "SKIPPED (Pill is click-through)" {
-                    eprintln!("[frame {}] egui must be skipped in Pill", frame.frame);
+                if frame.egui_draw != "SKIPPED (egui only in Expanded Mode)" {
+                    eprintln!("[frame {}] egui must be skipped outside Expanded Mode", frame.frame);
                     failures += 1;
                 }
             }
@@ -191,7 +200,7 @@ fn self_test(frames: u32) -> i32 {
         println!("[PASS] self-test complete: {} deterministic Pill frames, all stages executed.", frame_rows.len());
         println!("[PASS] shared D3D11 device validated for glass + D2D/DW + egui resources.");
         println!("[PASS] Golden Matrix rows: exact strings, geometry and state outcomes.");
-        println!("[NOTE] egui resources are initialized but Pill draws no egui and feeds no input (ticket #03).");
+        println!("[NOTE] egui resources are initialized but only Expanded Mode draws/feeds egui (ticket #03).");
     } else {
         println!("[FAIL] self-test finished with {failures} failed check(s).");
     }
@@ -218,11 +227,13 @@ fn run_interactive() -> i32 {
         geometry::pill_bounds(&settings, live_monitor),
         live_scale,
     );
-    if let Err(e) = shell::apply_pill_style(hwnd).and_then(|_| shell::apply_physical_bounds(hwnd, rect)) {
+    if let Err(e) = shell::apply_mode_style(hwnd, IslandMode::Pill)
+        .and_then(|_| shell::apply_physical_bounds(hwnd, rect))
+    {
         eprintln!("[FAIL] applying Pill window style/bounds failed: {e}");
         return 2;
     }
-    println!("[shell] native Pill running (topmost, click-through). Ctrl+C or close to exit.");
+    println!("[shell] native Pill running (topmost, layered, receives mouse events). Ctrl+C or close to exit.");
 
     let egui_ctx = egui::Context::default();
     let (mut render_host, report) = match RenderHost::new(hwnd, rect, egui_ctx) {
