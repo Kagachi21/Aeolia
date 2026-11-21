@@ -7007,11 +7007,37 @@
       "source_pointer": "src/renderer/index.html:380-391; src/main/hotkey.rs:14; src/main/capture.ts:20",
       "trigger": "open the Capture tab and request a full-screen capture with the deterministic fixture backend",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureFull"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureFull"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7019,12 +7045,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7035,7 +7075,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Matrix rows use the fixture backend and never write to disk (wrote_png=false)." }
+      "evidence": {
+        "note": "Matrix rows use the fixture backend and never write to disk (wrote_png=false)."
+      }
     },
     {
       "id": "CAPTURE-AREA-002",
@@ -7043,11 +7085,37 @@
       "source_pointer": "src/renderer/capture-overlay.html:18; src/main/capture.ts:30-62",
       "trigger": "request an area capture with a display-relative logical selection",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureArea"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureArea"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7055,12 +7123,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7071,7 +7153,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Area selection is resolved in pure geometry; no overlay window is created in matrix mode." }
+      "evidence": {
+        "note": "Area selection is resolved in pure geometry; no overlay window is created in matrix mode."
+      }
     },
     {
       "id": "CAPTURE-WINDOW-003",
@@ -7079,11 +7163,37 @@
       "source_pointer": "src/main/capture.ts:74,89-91",
       "trigger": "request a window capture with a real target window rectangle",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureWindow"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureWindow"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7091,12 +7201,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7107,7 +7231,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Window rectangle is clamped to the owning monitor before the adapter runs." }
+      "evidence": {
+        "note": "Window rectangle is clamped to the owning monitor before the adapter runs."
+      }
     },
     {
       "id": "CAPTURE-AREA-CANCEL-004",
@@ -7115,12 +7241,40 @@
       "source_pointer": "src/renderer/capture-overlay.html:18; src/main/capture.ts:142",
       "trigger": "press Esc while selecting an area -> honest cancellation, no file",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureArea"] },
-        "capture": { "area_cancel": true }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureArea"
+          ]
+        },
+        "capture": {
+          "area_cancel": true
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7128,12 +7282,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7144,7 +7312,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Cancel reports 'Dibatalkan' in the panel status and produces no PNG." }
+      "evidence": {
+        "note": "Cancel reports 'Dibatalkan' in the panel status and produces no PNG."
+      }
     },
     {
       "id": "CAPTURE-PROTECTED-005",
@@ -7152,12 +7322,40 @@
       "source_pointer": "ADR-0005 protected-content honesty; src/main/capture.ts:74",
       "trigger": "window adapter returns a protected/black frame -> honest failure, no fabricated success",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureWindow"] },
-        "capture": { "window_protected": true }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureWindow"
+          ]
+        },
+        "capture": {
+          "window_protected": true
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7165,12 +7363,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7181,7 +7393,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "GDI black frames from protected overlays are never reported as captured images." }
+      "evidence": {
+        "note": "GDI black frames from protected overlays are never reported as captured images."
+      }
     },
     {
       "id": "CAPTURE-DENIED-006",
@@ -7189,12 +7403,40 @@
       "source_pointer": "ADR-0005 permission honesty; src/main/capture.ts:74",
       "trigger": "screen adapter is denied by policy -> honest denied state, no black PNG",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureFull"] },
-        "capture": { "screen_denied": true }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureFull"
+          ]
+        },
+        "capture": {
+          "screen_denied": true
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7202,12 +7444,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7218,7 +7474,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Denied capture produces an honest error string; it never fabricates a permission grant." }
+      "evidence": {
+        "note": "Denied capture produces an honest error string; it never fabricates a permission grant."
+      }
     },
     {
       "id": "CAPTURE-GLASS-007",
@@ -7226,11 +7484,37 @@
       "source_pointer": "desktopGlass.ts parity; GlassGPU.hlsl glass sampler; ADR-0003 shader source of truth",
       "trigger": "sample one desktop frame for the D3D11 glass texture (raw RGBA, no base64)",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureGlassSample"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureGlassSample"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7238,12 +7522,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7254,7 +7552,9 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "The glass seam carries raw bytes plus a FNV-1a byte hash; no base64 frame string crosses a boundary and HLSL is untouched." }
+      "evidence": {
+        "note": "The glass seam carries raw bytes plus a FNV-1a byte hash; no base64 frame string crosses a boundary and HLSL is untouched."
+      }
     },
     {
       "id": "CAPTURE-RECORD-NOGO-008",
@@ -7262,11 +7562,37 @@
       "source_pointer": "ADR-0005 honest NO-GO; src/renderer/index.html:387",
       "trigger": "press the Record screen tile -> honest NO-GO with no MP4/WebM and no renamed PNG",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0, "card_width": 360, "animation_ms": 250 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["Open", "SelectTab(capture)", "CaptureRecord"] }
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureRecord"
+          ]
+        }
       },
       "expected": {
         "clock_text": "09:41",
@@ -7274,12 +7600,26 @@
         "mode": "Expanded Mode",
         "click_through": false,
         "egui": "MOUNTED",
-        "logical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
-        "physical_rect": { "x": 780, "y": 4, "width": 360, "height": 146 },
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
         "active_tab": "capture",
         "persisted_last_tab": "capture",
         "open_source": "click",
-        "egui_sequence": ["MOUNTED", "MOUNTED", "MOUNTED"],
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
         "panel_status": "IMPLEMENTED",
         "capture_fingerprint": [
           "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
@@ -7290,7 +7630,1034 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
-      "evidence": { "note": "Record is supported=false and produces no file; no encoder is claimed." }
+      "evidence": {
+        "note": "Record is supported=false and produces no file; no encoder is claimed."
+      }
+    },
+    {
+      "id": "HOTKEY-OPEN-001",
+      "panel": "Controls",
+      "source_pointer": "src/main/main.ts:198-216; src/main/settings.ts:151-152,198; src/settings/settings.ts:956-960",
+      "trigger": "deterministic registered accelerator Ctrl+Alt+N fired",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "HotkeyFire(open)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=fired",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "hotkey-fire|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=fired"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "HOTKEY-PLAYPAUSE-002",
+      "panel": "Controls",
+      "source_pointer": "src/main/main.ts:198-216; src/main/settings.ts:151-152,198; src/settings/settings.ts:956-960",
+      "trigger": "deterministic registered accelerator Ctrl+Alt+P fired",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "HotkeyFire(play_pause)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=fired",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "hotkey-fire|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=fired"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "HOTKEY-CAPTURE-003",
+      "panel": "Controls",
+      "source_pointer": "src/main/main.ts:198-216; src/main/settings.ts:151-152,198; src/settings/settings.ts:956-960",
+      "trigger": "deterministic registered accelerator Ctrl+Shift+S fired",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "HotkeyFire(capture)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=fired",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "hotkey-fire|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=fired"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "HOTKEY-CUSTOM-004",
+      "panel": "Controls",
+      "source_pointer": "src/settings/settings.ts:958; src/main/main.ts:206-210",
+      "trigger": "configured hotkeyOpen string Ctrl+Shift+N replaces the default",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "HotkeyFire(open)"
+          ]
+        },
+        "controls": {
+          "open_combo": "Ctrl+Shift+N"
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Shift+N|mods=0x6|vk=0x4e|registration=registered|result=fired",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "hotkey-fire|key=open|combo=Ctrl+Shift+N|mods=0x6|vk=0x4e|registration=registered|result=fired"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "HOTKEY-CONFLICT-005",
+      "panel": "Controls",
+      "source_pointer": "src/main/main.ts:201-205; native research hotkey RegisterHotKey failure mode",
+      "trigger": "accelerator registration conflict reported by the adapter; no hotkey fires",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "HotkeyFire(open)"
+          ]
+        },
+        "controls": {
+          "open_binding": {
+            "registration": "conflict"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=conflict|result=unregistered: combo already taken",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "hotkey-fire|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=conflict|result=unregistered: combo already taken"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "MEDIA-VOLUP-001",
+      "panel": "Controls",
+      "source_pointer": "src/main/systemControl.ts:38-51; src/renderer/renderer.ts:854-861",
+      "trigger": "relative media volume-up key, two 2% steps",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "VolumeUp(2)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=54|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=54|step_percent=2|value=54",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "media|action=volume-up|steps=2|vk=0xaf|before=50|after=54|real_keystroke=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "MEDIA-VOLDOWN-002",
+      "panel": "Controls",
+      "source_pointer": "src/main/systemControl.ts:38-51; src/renderer/renderer.ts:854-861",
+      "trigger": "relative media volume-down key, two 2% steps",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "VolumeDown(2)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=46|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=46|step_percent=2|value=46",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "media|action=volume-down|steps=2|vk=0xae|before=50|after=46|real_keystroke=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "MEDIA-MUTE-003",
+      "panel": "Controls",
+      "source_pointer": "src/main/systemControl.ts:48-51; src/renderer/index.html:443-446",
+      "trigger": "VK_VOLUME_MUTE tile: volume estimate deliberately unchanged",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Mute"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "media|action=mute|vk=0xad|real_keystroke=false|volume_unchanged=true"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "BRIGHTNESS-SUPPORTED-001",
+      "panel": "Controls",
+      "source_pointer": "src/main/systemControl.ts:84-107; src/renderer/renderer.ts:842-852",
+      "trigger": "DDC/CI monitor reports 60%; slider enabled at 60",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "BrightnessRead"
+          ]
+        },
+        "controls": {
+          "brightness": {
+            "supported": true,
+            "current": 60,
+            "min": 0,
+            "max": 100
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=60|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=true|current=60|min=0|max=100|disabled=false|value=60",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "brightness-read|supported=true|raw=60|min=0|max=100|display=60|disabled=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "BRIGHTNESS-UNSUPPORTED-002",
+      "panel": "Controls",
+      "source_pointer": "src/main/systemControl.ts:62-63,84-93,109-119",
+      "trigger": "monitor does not support DDC/CI; no brightness value or support is fabricated",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "BrightnessSet(80)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "brightness-set|unsupported: monitor has no DDC/CI|display=50"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "RAM-CLEAN-SUCCESS-001",
+      "panel": "Controls",
+      "source_pointer": "src/main/ramClean.ts:73-112; src/renderer/renderer.ts:1444-1456",
+      "trigger": "EmptyWorkingSet adapter reports 42 MB actually freed from before/after totals",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "CleanRam"
+          ]
+        },
+        "controls": {
+          "clean_ram": {
+            "ok": true,
+            "freed_mb": 42,
+            "trimmed": 5,
+            "denied": 2
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=true|freed_mb=42|trimmed=5|denied=2|label=42 MB freed",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "clean-ram|outcome=success|freed_mb=42|trimmed=5|denied=2|label=42 MB freed"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "RAM-CLEAN-FAIL-002",
+      "panel": "Controls",
+      "source_pointer": "src/main/ramClean.ts:85-93; src/renderer/renderer.ts:1448-1455",
+      "trigger": "adapter failure: button reverts to Clear RAM with no freed-byte claim",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "CleanRam"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell",
+          "clean-ram|outcome=failed|freed_mb=0|trimmed=0|denied=0|label=Clear RAM"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "CONTROLS-DEFAULT-001",
+      "panel": "Controls",
+      "source_pointer": "src/renderer/index.html:154,398-455; src/renderer/renderer.ts:823-865,1418-1456; src/settings/settings.ts:956-960,1032,1047",
+      "trigger": "fresh Pill frame: exact Controls panel and Keys page default strings",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "controls_fingerprint": [
+          "controls-panel|tab=Controls|brightness=50|volume=50|hint=Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "controls-tiles|Wi-Fi=ms-settings:network-wifi|Bluetooth=ms-settings:bluetooth|Night light=ms-settings:nightlight|Focus=ms-settings:quiethours|Mute=toggle",
+          "controls-strip|CPU=-|RAM=-|action=Clear RAM",
+          "controls-brightness|supported=false|current=0|min=0|max=100|disabled=true|value=50",
+          "controls-volume|estimate=50|step_percent=2|value=50",
+          "controls-hotkey|key=open|combo=Ctrl+Alt+N|mods=0x3|vk=0x4e|registration=registered|result=-",
+          "controls-hotkey|key=play_pause|combo=Ctrl+Alt+P|mods=0x3|vk=0x50|registration=registered|result=-",
+          "controls-hotkey|key=capture|combo=Ctrl+Shift+S|mods=0x6|vk=0x53|registration=registered|result=-",
+          "controls-clean-ram|ok=false|freed_mb=0|trimmed=0|denied=0|label=Clear RAM",
+          "controls-keys|section=Global shortcuts|open=Open or close the island|open_hint=Contoh: Ctrl+Alt+N|play=Play / pause|play_hint=Contoh: Ctrl+Alt+P|capture=Ctrl+Shift+S|capture_hint=Matikan bila pintasan ini dipakai aplikasi lain.|note=Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "controls-native|note=native: fixture adapters in gates; real Win32 seam (RegisterHotKey/keybd_event/DDC-CI/EmptyWorkingSet) only in the interactive shell"
+        ],
+        "controls_strings": {
+          "tab_label": "Controls",
+          "brightness_label": "Brightness",
+          "brightness_value": "50",
+          "volume_label": "Volume",
+          "volume_value": "50",
+          "tiles": [
+            [
+              "Wi-Fi",
+              "ms-settings:network-wifi"
+            ],
+            [
+              "Bluetooth",
+              "ms-settings:bluetooth"
+            ],
+            [
+              "Night light",
+              "ms-settings:nightlight"
+            ],
+            [
+              "Focus",
+              "ms-settings:quiethours"
+            ],
+            [
+              "Mute",
+              ""
+            ]
+          ],
+          "mute_label": "Mute",
+          "cpu_text": "-",
+          "ram_text": "-",
+          "clean_ram_label": "Clear RAM",
+          "cleaning_label": "Cleaning...",
+          "hint": "Brightness lewat DDC/CI monitor. Volume memakai langkah tombol media, jadi posisinya perkiraan.",
+          "keys_section": "Global shortcuts",
+          "hotkey_open_label": "Open or close the island",
+          "hotkey_open_hint": "Contoh: Ctrl+Alt+N",
+          "hotkey_open_default": "Ctrl+Alt+N",
+          "hotkey_play_label": "Play / pause",
+          "hotkey_play_hint": "Contoh: Ctrl+Alt+P",
+          "hotkey_play_default": "Ctrl+Alt+P",
+          "capture_row_label": "Ctrl+Shift+S",
+          "capture_row_hint": "Matikan bila pintasan ini dipakai aplikasi lain.",
+          "capture_row_default": "Aktif",
+          "keys_note": "Tekan Enter setelah mengetik. Hotkey didaftarkan ulang otomatis.",
+          "system_note": "Kontrol sistem nyata: brightness lewat DDC/CI, volume dan mute lewat tombol media, CPU/RAM lewat Win32, Clear RAM lewat EmptyWorkingSet."
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "CONTROLS-PANEL-002",
+      "panel": "Controls",
+      "source_pointer": "src/renderer/index.html:154,404; src/renderer/renderer.ts:878",
+      "trigger": "Expanded Mode -> Controls tab is a fixture-backed implemented panel",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(controls)"
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 182
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 182
+        },
+        "active_tab": "controls",
+        "persisted_last_tab": "controls",
+        "panel_status": "IMPLEMENTED",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
     }
   ]
 }

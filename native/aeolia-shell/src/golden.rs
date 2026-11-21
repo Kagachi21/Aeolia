@@ -23,6 +23,7 @@
 use crate::app_state::{AppState, Intent};
 use crate::clock::{self, ClockSnapshot};
 use crate::capture::CaptureFixture;
+use crate::controls::ControlsFixture;
 use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
@@ -125,6 +126,11 @@ pub struct RowFixture {
     /// exact verdicts.
     #[serde(default)]
     pub capture: CaptureFixture,
+    /// Optional issue #21 Controls / OS adapter inputs. Defaults to the inert
+    /// fixture (honest unsupported brightness, no hotkey fired, no freed bytes),
+    /// so all 93 earlier rows keep their exact verdicts.
+    #[serde(default)]
+    pub controls: ControlsFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -296,6 +302,13 @@ pub struct RowExpected {
     /// Issue #19: exact Water panel strings.
     #[serde(default)]
     pub water_strings: Option<WaterStringsExpected>,
+    /// Issue #21: exact ordered Controls fingerprint (panel, tiles, strip,
+    /// brightness/volume, hotkeys, Clean RAM, Keys strings, intents).
+    #[serde(default)]
+    pub controls_fingerprint: Option<Vec<String>>,
+    /// Issue #21: exact Controls panel and Keys page strings.
+    #[serde(default)]
+    pub controls_strings: Option<ControlsStringsExpected>,
 }
 
 /// Exact Music panel strings from `MediaSnapshot::music`.
@@ -423,6 +436,38 @@ pub struct WaterStringsExpected {
     pub sound_label: String,
     pub sound_on: bool,
     pub toggle_label: String,
+}
+
+/// Exact Controls panel / Keys page strings (issue #21), from
+/// `src/renderer/index.html:398-455`, `src/renderer/renderer.ts:823-865,1418-1456`
+/// and `src/settings/settings.ts:956-960,1032,1047`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct ControlsStringsExpected {
+    pub tab_label: String,
+    pub brightness_label: String,
+    pub brightness_value: String,
+    pub volume_label: String,
+    pub volume_value: String,
+    pub tiles: Vec<(String, String)>,
+    pub mute_label: String,
+    pub cpu_text: String,
+    pub ram_text: String,
+    pub clean_ram_label: String,
+    pub cleaning_label: String,
+    pub hint: String,
+    pub keys_section: String,
+    pub hotkey_open_label: String,
+    pub hotkey_open_hint: String,
+    pub hotkey_open_default: String,
+    pub hotkey_play_label: String,
+    pub hotkey_play_hint: String,
+    pub hotkey_play_default: String,
+    pub capture_row_label: String,
+    pub capture_row_hint: String,
+    pub capture_row_default: String,
+    pub keys_note: String,
+    pub system_note: String,
 }
 
 /// Exact Pill content assertions (issue #16). Compared against the immutable
@@ -777,6 +822,9 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     // Issue #20: inject capture adapter results only. No real screenshot,
     // permission prompt, encoder or base64 frame stream is touched.
     state.load_capture_fixture(&row.fixture.capture);
+    // Issue #21: inject Controls / OS adapter fixture results only. No real
+    // hotkey, media keystroke, monitor query or working-set trim is touched.
+    state.load_controls_fixture(&row.fixture.controls);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -1185,6 +1233,59 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
         };
         if &got != expected {
             failures.push(format!("water_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+
+    // ---- Optional issue #21 Controls assertions ----
+    if let Some(expected) = &row.expected.controls_fingerprint {
+        let got = state.controls_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "controls_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "controls_fingerprint length: expected {}, got {}",
+                    expected.len(), got.len()
+                ));
+            }
+        }
+    }
+    if let Some(expected) = &row.expected.controls_strings {
+        let c = &snapshot.controls;
+        let got = ControlsStringsExpected {
+            tab_label: c.tab_label.clone(),
+            brightness_label: c.brightness_label.clone(),
+            brightness_value: c.brightness_value.clone(),
+            volume_label: c.volume_label.clone(),
+            volume_value: c.volume_value.clone(),
+            tiles: c.tiles.clone(),
+            mute_label: c.mute_label.clone(),
+            cpu_text: c.cpu_text.clone(),
+            ram_text: c.ram_text.clone(),
+            clean_ram_label: c.clean_ram_label.clone(),
+            cleaning_label: crate::controls::CLEANING_LABEL.to_string(),
+            hint: c.hint.clone(),
+            keys_section: crate::controls::KEYS_SECTION.to_string(),
+            hotkey_open_label: crate::controls::HOTKEY_OPEN_LABEL.to_string(),
+            hotkey_open_hint: crate::controls::HOTKEY_OPEN_HINT.to_string(),
+            hotkey_open_default: c.hotkey_open.clone(),
+            hotkey_play_label: crate::controls::HOTKEY_PLAY_LABEL.to_string(),
+            hotkey_play_hint: crate::controls::HOTKEY_PLAY_HINT.to_string(),
+            hotkey_play_default: c.hotkey_play.clone(),
+            capture_row_label: crate::controls::CAPTURE_ROW_LABEL.to_string(),
+            capture_row_hint: crate::controls::CAPTURE_ROW_HINT.to_string(),
+            capture_row_default: crate::controls::CAPTURE_ROW_DEFAULT.to_string(),
+            keys_note: crate::controls::KEYS_NOTE.to_string(),
+            system_note: crate::controls::SYSTEM_NOTE.to_string(),
+        };
+        if &got != expected {
+            failures.push(format!("controls_strings: expected {:?}, got {:?}", expected, got));
         }
     }
 
@@ -1633,6 +1734,68 @@ mod tests {
         let result = evaluate_row(&lying);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("capture_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_lying_controls_fingerprint() {
+        let matrix = load();
+        let correct = matrix
+            .rows
+            .iter()
+            .find(|r| r.id == "CONTROLS-DEFAULT-001")
+            .expect("controls default row must be committed");
+        assert!(evaluate_row(correct).passed());
+
+        // Claiming DDC/CI support when the fixture reports unsupported must
+        // fail: no row may fabricate a monitor capability.
+        let mut lying = correct.clone();
+        let brightness_line = correct
+            .expected
+            .controls_fingerprint
+            .as_ref()
+            .unwrap()
+            .iter()
+            .position(|l| l.starts_with("controls-brightness|"))
+            .unwrap();
+        lying.expected.controls_fingerprint.as_mut().unwrap()[brightness_line] =
+            correct.expected.controls_fingerprint.as_ref().unwrap()[brightness_line]
+                .replace("supported=false", "supported=true");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("controls_fingerprint")));
+
+        // Claiming freed bytes when the Clean RAM adapter failed must fail;
+        // no row may fabricate a "cleaned X MB" outcome.
+        let mut lying = correct.clone();
+        let ram_line = correct
+            .expected
+            .controls_fingerprint
+            .as_ref()
+            .unwrap()
+            .iter()
+            .position(|l| l.starts_with("controls-clean-ram|"))
+            .unwrap();
+        lying.expected.controls_fingerprint.as_mut().unwrap()[ram_line] =
+            correct.expected.controls_fingerprint.as_ref().unwrap()[ram_line]
+                .replace("freed_mb=0", "freed_mb=99");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("controls_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_a_lying_controls_string() {
+        let matrix = load();
+        let correct = matrix
+            .rows
+            .iter()
+            .find(|r| r.id == "CONTROLS-DEFAULT-001")
+            .expect("controls default row must be committed");
+        let mut lying = correct.clone();
+        lying.expected.controls_strings.as_mut().unwrap().hint = "Wrong hint".to_string();
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("controls_strings")));
     }
 
     #[test]

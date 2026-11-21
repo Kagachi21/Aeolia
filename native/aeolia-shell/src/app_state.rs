@@ -8,6 +8,7 @@
 
 use crate::capture::{CaptureContentState, CaptureEnv, CaptureFixture, CaptureIntent, CaptureSnapshot};
 use crate::clock::{self, ClockSnapshot};
+use crate::controls::{ControlsFixture, ControlsIntent, ControlsSnapshot, ControlsState};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
@@ -139,6 +140,10 @@ pub enum Intent {
     /// Capture pipeline transition (issue #20). Full/area/window/record/
     /// folder/glass only report intents; this is the sole mutation path.
     Capture(CaptureIntent),
+    /// Controls panel and OS capability transition (issue #21). Hotkeys,
+    /// media keys, DDC/CI brightness, Clean RAM and stats only report
+    /// intents/results; this is the sole mutation path.
+    Controls(ControlsIntent),
 }
 
 impl Intent {
@@ -159,7 +164,8 @@ impl Intent {
                 .or_else(|| NoticeIntent::parse(value).map(Self::Notice))
                 .or_else(|| MediaIntent::parse(value).map(Self::Media))
                 .or_else(|| UtilityIntent::parse(value).map(Self::Utility))
-                .or_else(|| CaptureIntent::parse(value).map(Self::Capture)),
+                .or_else(|| CaptureIntent::parse(value).map(Self::Capture))
+                .or_else(|| ControlsIntent::parse(value).map(Self::Controls)),
         }
     }
 
@@ -174,6 +180,7 @@ impl Intent {
             Self::Media(intent) => intent.label(),
             Self::Utility(intent) => intent.label(),
             Self::Capture(intent) => intent.label(),
+            Self::Controls(intent) => intent.label(),
         }
     }
 }
@@ -296,13 +303,17 @@ pub struct FrameSnapshot {
     /// Immutable capture pipeline view (issue #20). Present on every frame;
     /// no adapter ever fabricates a screenshot, permission or video encoder.
     pub capture: CaptureSnapshot,
+    /// Immutable Controls panel view (issue #21). Present on every frame;
+    /// adapters supply fixture results only and never fabricate brightness
+    /// support, a hotkey registration, media keystrokes or freed bytes.
+    pub controls: Box<ControlsSnapshot>,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={} capture={}",
+             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={} utility={} capture={} controls={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -319,6 +330,7 @@ impl FrameSnapshot {
             self.media.adhan_outcome,
             self.utility.summary(),
             self.capture.summary(),
+            self.controls.summary(),
         );
         match &self.expanded {
             Some(e) => format!(
@@ -396,6 +408,9 @@ pub struct AppState {
     /// mutator; adapters supply pixels or honest failures, never fabricated
     /// permissions, screenshots or video.
     pub capture: CaptureContentState,
+    /// Fixture-backed Controls panel state (issue #21). AppState is its only
+    /// mutator; OS adapters supply results/intents, never canonical state.
+    pub controls: Box<ControlsState>,
 }
 
 impl Default for AppState {
@@ -420,6 +435,7 @@ impl Default for AppState {
             media: MediaContentState::default(),
             utility: UtilityContentState::default(),
             capture: CaptureContentState::default(),
+            controls: Box::new(ControlsState::default()),
         }
     }
 }
@@ -514,6 +530,7 @@ impl AppState {
                 };
                 self.capture.apply(intent, &env);
             }
+            Intent::Controls(intent) => self.controls.apply(intent),
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -586,6 +603,17 @@ impl AppState {
     /// Exact capture fingerprint the Golden Matrix asserts.
     pub fn capture_fingerprint(&self) -> Vec<String> {
         self.snapshot().capture.lines
+    }
+
+    /// Inject deterministic Controls panel / OS adapter results (issue #21).
+    /// Adapters only supply fixture results; AppState remains the sole mutator.
+    pub fn load_controls_fixture(&mut self, fixture: &ControlsFixture) {
+        self.controls.load_fixture(fixture);
+    }
+
+    /// Exact Controls fingerprint the Golden Matrix asserts.
+    pub fn controls_fingerprint(&self) -> Vec<String> {
+        self.snapshot().controls.lines
     }
 
     /// Exact media fingerprint the Golden Matrix asserts.
@@ -737,6 +765,7 @@ impl AppState {
             media,
             utility: self.utility.snapshot(),
             capture: self.capture.snapshot(),
+            controls: Box::new(self.controls.snapshot()),
         }
     }
 }
