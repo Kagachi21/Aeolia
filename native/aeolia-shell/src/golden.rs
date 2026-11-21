@@ -26,6 +26,7 @@ use crate::geometry::{
     logical_to_physical, IslandPosition, IslandScale, IslandStyle, LogicalRect, MonitorRect,
     PhysicalRect,
 };
+use crate::media::MediaFixture;
 use crate::notifications::NotificationFixture;
 use crate::panels;
 use crate::pill_content::PillFixture;
@@ -109,6 +110,10 @@ pub struct RowFixture {
     /// (no notices, no banner, no live DB), so earlier rows keep their verdicts.
     #[serde(default)]
     pub notifications: NotificationFixture,
+    /// Optional issue #18 media/lyrics/colors/adhan inputs. Defaults to an
+    /// inert adapter, so all earlier rows keep their exact verdicts.
+    #[serde(default)]
+    pub media: MediaFixture,
 }
 
 /// `["Open", "SelectTab(today)", "Close", ...]`. Parsed by `Intent::parse`;
@@ -246,6 +251,48 @@ pub struct RowExpected {
     /// runtime renders; no screenshot is compared.
     #[serde(default)]
     pub notification_fingerprint: Option<Vec<String>>,
+    /// Issue #18: exact ordered media fingerprint (media, LRC, colors, adhan).
+    #[serde(default)]
+    pub media_fingerprint: Option<Vec<String>>,
+    /// Issue #18: exact Music panel strings.
+    #[serde(default)]
+    pub music_strings: Option<MusicStringsExpected>,
+    /// Issue #18: exact Sholat panel strings.
+    #[serde(default)]
+    pub sholat_strings: Option<SholatStringsExpected>,
+}
+
+/// Exact Music panel strings from `MediaSnapshot::music`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct MusicStringsExpected {
+    pub title: String,
+    pub sub: String,
+    pub time_cur: String,
+    pub time_end: String,
+    pub progress_title: String,
+    pub lyric_heading: String,
+    pub lyric_meta: String,
+    pub lyric_state: String,
+    pub lyric_empty: String,
+    pub lyric_play: String,
+    pub lyric_reset: String,
+    pub rate: String,
+}
+
+/// Exact Sholat panel strings from `MediaSnapshot::sholat`.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct SholatStringsExpected {
+    pub city: String,
+    pub next_name: String,
+    pub next_time: String,
+    pub countdown: String,
+    pub date: String,
+    pub moon: String,
+    pub hint: String,
+    pub times: Vec<(String, String)>,
+    pub empty: String,
 }
 
 /// Exact Pill content assertions (issue #16). Compared against the immutable
@@ -592,6 +639,8 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
     state.load_pill_fixture(&row.fixture.pill);
     // Issue #17: inject fixture events/results only. No live DB or OS focus.
     state.load_notification_fixture(&row.fixture.notifications);
+    // Issue #18: inject media/lyrics/colors/adhan adapter results only.
+    state.load_media_fixture(&row.fixture.media);
     let mut egui_sequence = Vec::new();
     for token in &row.fixture.interaction.intents {
         match Intent::parse(token) {
@@ -823,6 +872,53 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
                     got.len()
                 ));
             }
+        }
+    }
+
+    // ---- Optional issue #18 media assertions ----
+    if let Some(expected) = &row.expected.media_fingerprint {
+        let got = state.media_fingerprint();
+        if &got != expected {
+            for (index, line) in expected.iter().enumerate() {
+                let actual = got.get(index).map(String::as_str).unwrap_or("<missing>");
+                if line != actual {
+                    failures.push(format!(
+                        "media_fingerprint[{index}]: expected '{line}', got '{actual}'"
+                    ));
+                }
+            }
+            if got.len() != expected.len() {
+                failures.push(format!(
+                    "media_fingerprint length: expected {}, got {}",
+                    expected.len(), got.len()
+                ));
+            }
+        }
+    }
+    if let Some(expected) = &row.expected.music_strings {
+        let m = &snapshot.media.music;
+        let got = MusicStringsExpected {
+            title: m.title.clone(), sub: m.sub.clone(), time_cur: m.time_cur.clone(),
+            time_end: m.time_end.clone(), progress_title: m.progress_title.clone(),
+            lyric_heading: m.lyric_heading.clone(), lyric_meta: m.lyric_meta.clone(),
+            lyric_state: m.lyric_state.clone(), lyric_empty: m.lyric_empty.clone(),
+            lyric_play: m.lyric_play.clone(), lyric_reset: m.lyric_reset.clone(),
+            rate: m.rate.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("music_strings: expected {:?}, got {:?}", expected, got));
+        }
+    }
+    if let Some(expected) = &row.expected.sholat_strings {
+        let sh = &snapshot.media.sholat;
+        let got = SholatStringsExpected {
+            city: sh.city.clone(), next_name: sh.next_name.clone(),
+            next_time: sh.next_time.clone(), countdown: sh.countdown.clone(),
+            date: sh.date.clone(), moon: sh.moon.clone(), hint: sh.hint.clone(),
+            times: sh.times.clone(), empty: sh.empty.clone(),
+        };
+        if &got != expected {
+            failures.push(format!("sholat_strings: expected {:?}, got {:?}", expected, got));
         }
     }
 
@@ -1160,6 +1256,39 @@ mod tests {
         let result = evaluate_row(&wrong);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("notification_fingerprint")));
+    }
+
+    #[test]
+    fn golden_probe_detects_dishonest_smtc_claim_and_wrong_media_strings() {
+        let mut row = synthetic_row();
+        row.fixture.media.windows = vec![crate::media::MediaWindowFixture {
+            process: "chrome.exe".into(),
+            title: "Lagu - Artis - YouTube Music".into(),
+        }];
+        row.fixture.interaction.intents = vec!["PollMedia".into(), "FetchLyrics".into(),
+            "FetchColors".into(), "AdhanTrigger(Dzuhur)".into()];
+        let mut state = AppState::with_fixture(
+            crate::geometry::GeometrySettings::default(),
+            row.fixture.monitor.into(),
+            row.fixture.dpi_scale,
+            vec![row.fixture.clock.into()],
+        );
+        state.load_media_fixture(&row.fixture.media);
+        for token in &row.fixture.interaction.intents {
+            state.apply(Intent::parse(token).expect("media intent parses"));
+        }
+        let correct = state.media_fingerprint();
+        assert!(correct[0].contains("smtc=false"));
+        assert!(correct.iter().any(|l| l.starts_with("adhan|") && l.contains("native=")));
+        row.expected.media_fingerprint = Some(correct.clone());
+        assert!(evaluate_row(&row).passed(), "canonical media fingerprint must pass");
+
+        let mut lying = row;
+        let lines = lying.expected.media_fingerprint.as_mut().unwrap();
+        lines[0] = lines[0].replace("smtc=false", "smtc=true");
+        let result = evaluate_row(&lying);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("media_fingerprint")));
     }
 
     #[test]

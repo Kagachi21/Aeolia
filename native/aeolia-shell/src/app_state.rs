@@ -10,6 +10,7 @@ use crate::clock::{self, ClockSnapshot};
 use crate::geometry::{
     logical_to_physical, GeometrySettings, LogicalRect, MonitorRect, PhysicalRect,
 };
+use crate::media::{MediaContentState, MediaFixture, MediaIntent, MediaSnapshot};
 use crate::notifications::{NotificationFixture, NotificationState, NoticeIntent};
 use crate::panels::{self, PanelId, TodayContent};
 use crate::pill_content::{PillContentState, PillFixture, PillSnapshot};
@@ -128,6 +129,8 @@ pub enum Intent {
     Setting(SettingIntent),
     /// Notification banner/queue/open/reply/hint transition (issue #17).
     Notice(NoticeIntent),
+    /// Media / lyrics / colors / adhan transition (issue #18).
+    Media(MediaIntent),
 }
 
 impl Intent {
@@ -145,7 +148,8 @@ impl Intent {
                 .map(|token| Self::SelectTab(PanelId::parse(token)))
                 .or_else(|| PillIntent::parse(value).map(Self::Pill))
                 .or_else(|| SettingIntent::parse(value).map(Self::Setting))
-                .or_else(|| NoticeIntent::parse(value).map(Self::Notice)),
+                .or_else(|| NoticeIntent::parse(value).map(Self::Notice))
+                .or_else(|| MediaIntent::parse(value).map(Self::Media)),
         }
     }
 
@@ -157,6 +161,7 @@ impl Intent {
             Self::Pill(intent) => intent.token().to_string(),
             Self::Setting(intent) => intent.label(),
             Self::Notice(intent) => intent.label(),
+            Self::Media(intent) => intent.label(),
         }
     }
 }
@@ -178,6 +183,11 @@ pub struct ExpandedSnapshot {
     pub open_source: OpenSource,
     pub visible_tabs: Vec<PanelId>,
     pub today: TodayContent,
+    /// Exact Music panel strings from the same fixture-backed media state the
+    /// Pill marquee consumes (issue #18). No live media session is claimed.
+    pub music: crate::media::MusicPanelContent,
+    /// Exact Sholat panel strings from the deterministic prayer fixture.
+    pub sholat: crate::media::SholatPanelContent,
     pub active_status: &'static str,
     pub active_stub: String,
     pub measured_content_height: i64,
@@ -265,13 +275,16 @@ pub struct FrameSnapshot {
     /// Immutable notification view (issue #17). Present on every frame; the
     /// renderer never owns or mutates it.
     pub notifications: NotificationSnapshot,
+    /// Immutable media/lyrics/colors/adhan view (issue #18). Present on every
+    /// frame; adapters supply fixture results only, never canonical state.
+    pub media: MediaSnapshot,
 }
 
 impl FrameSnapshot {
     pub fn state_line(&self) -> String {
         let base = format!(
             "frame={:<2} mode={:<13} click_through={:<5} egui_input={:<5} egui_render={} \
-             settings={} page={} clock={} date={} pill={} notice={}",
+             settings={} page={} clock={} date={} pill={} notice={} media={}/{} adhan={}",
             self.frame,
             self.mode.label(),
             self.mode.click_through(),
@@ -283,6 +296,9 @@ impl FrameSnapshot {
             self.date_text,
             self.pill.content_line(),
             self.notifications.summary(),
+            if self.media.media_playing { "playing" } else { "idle" },
+            if self.media.media_title.is_empty() { "-" } else { &self.media.media_title },
+            self.media.adhan_outcome,
         );
         match &self.expanded {
             Some(e) => format!(
@@ -350,6 +366,9 @@ pub struct AppState {
     /// Working-tree default `prayerCity` (`src/main/settings.ts`), used by the
     /// Today city caption. No live weather data is read.
     pub city: &'static str,
+    /// Fixture-backed media / lyrics / colors / adhan state (issue #18). One
+    /// canonical owner; adapters only supply fixture events and results.
+    pub media: MediaContentState,
 }
 
 impl Default for AppState {
@@ -371,6 +390,7 @@ impl Default for AppState {
             pill: PillContentState::fixture(),
             notifications: NotificationState::default(),
             city: "Jakarta",
+            media: MediaContentState::default(),
         }
     }
 }
@@ -454,6 +474,7 @@ impl AppState {
                 PillIntent::MeetingTick => self.pill.meeting_tick(&self.core),
             },
             Intent::Notice(intent) => self.notifications.apply(intent),
+            Intent::Media(intent) => self.media.apply(intent, &self.core),
             Intent::Setting(intent) => match intent {
                 SettingIntent::OpenSettings => {
                     // Working-tree gear opens Settings from the Expanded card.
@@ -498,6 +519,17 @@ impl AppState {
     /// Adapters supply fixture events/results only; canonical state stays here.
     pub fn load_notification_fixture(&mut self, fixture: &NotificationFixture) {
         self.notifications.load_fixture(fixture);
+    }
+
+    /// Inject deterministic media/lyrics/colors/adhan inputs (issue #18).
+    /// Fixture adapters supply results only; AppState owns canonical state.
+    pub fn load_media_fixture(&mut self, fixture: &MediaFixture) {
+        self.media.load_fixture(fixture);
+    }
+
+    /// Exact media fingerprint the Golden Matrix asserts.
+    pub fn media_fingerprint(&self) -> Vec<String> {
+        self.snapshot().media.lines
     }
 
     /// Replace canonical settings from persistence. Used at startup/load only.
@@ -597,6 +629,19 @@ impl AppState {
     pub fn snapshot(&self) -> FrameSnapshot {
         let logical_rect = self.logical_rect();
         let physical_rect = logical_to_physical(logical_rect, self.dpi_scale);
+        // Prayer times come from the deterministic fixture clock, never the
+        // wall clock, so the Sholat panel stays repeatable (ADR-0004).
+        let mut media_state = self.media.clone();
+        media_state.set_snapshot_clock(self.clock);
+        let media = media_state.snapshot(&self.core);
+        // Pill media marquee consumes the SAME detected media state as the
+        // Music panel. Older Pill rows supply no media fixture, so their
+        // existing `pill.media` values remain the untouched oracle.
+        let mut pill_state = self.pill.clone();
+        if let Some(detected) = media_state.detected_title() {
+            pill_state.media.title = detected.title.clone();
+            pill_state.media.playing = detected.playing;
+        }
         let expanded = if self.mode.egui_input() {
             let active = self.active_tab;
             Some(ExpandedSnapshot {
@@ -605,6 +650,8 @@ impl AppState {
                 open_source: self.last_open_source,
                 visible_tabs: panels::DEFAULT_VISIBLE_TABS.to_vec(),
                 today: panels::build_today(&self.clock, self.city, self.task_count),
+                music: media.music.clone(),
+                sholat: media.sholat.clone(),
                 active_status: active.native_status(),
                 active_stub: panels::stub_text(active),
                 measured_content_height: active.measured_content_height(),
@@ -624,8 +671,9 @@ impl AppState {
             physical_rect,
             expanded,
             settings: self.settings_snapshot(),
-            pill: self.pill.snapshot(&self.core, self.mode == IslandMode::Pill),
+            pill: pill_state.snapshot(&self.core, self.mode == IslandMode::Pill),
             notifications: self.notification_snapshot(),
+            media,
         }
     }
 }

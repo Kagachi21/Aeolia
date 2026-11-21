@@ -65,6 +65,8 @@ pub fn draw(ctx: &egui::Context, snapshot: &FrameSnapshot, input: &[InputEvent])
             match active {
                 Some(PanelId::Today) => draw_today(ui, snapshot),
                 Some(PanelId::Panels) => draw_grid(ui, &mut intents),
+                Some(PanelId::Music) => draw_music(ui, snapshot),
+                Some(PanelId::Sholat) => draw_sholat(ui, snapshot),
                 Some(_) => draw_stub(ui, snapshot),
                 None => {
                     ui.label("Expanded Mode");
@@ -240,6 +242,76 @@ fn draw_grid(ui: &mut egui::Ui, intents: &mut Vec<Intent>) {
         }
         ui.end_row();
     });
+}
+
+/// Music panel (issue #18). Every string comes from the immutable media
+/// snapshot; the transport/lyric controls are honest fixture intents and never
+/// claim a real media session or audio playback.
+fn draw_music(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
+    let m = match &snapshot.expanded {
+        Some(e) => &e.music,
+        None => return,
+    };
+    ui.heading(&m.title);
+    ui.label(&m.sub);
+    ui.horizontal(|ui| {
+        ui.label("Lagu sebelumnya");
+        ui.label("Putar atau jeda");
+        ui.label("Lagu berikutnya");
+    });
+    ui.horizontal(|ui| {
+        ui.label(&m.time_cur);
+        ui.label(&m.time_end);
+    });
+    if !m.progress_title.is_empty() {
+        ui.small(&m.progress_title);
+    }
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.strong(&m.lyric_heading);
+        ui.label(&m.lyric_meta);
+        ui.label(&m.lyric_state);
+    });
+    if m.lyric_meta == crate::media::LYRICS_META_EMPTY {
+        ui.label(&m.lyric_empty);
+    } else {
+        ui.label(snapshot.media.lyric_text.clone());
+    }
+    ui.horizontal(|ui| {
+        ui.label(&m.lyric_play);
+        ui.label(&m.lyric_reset);
+        ui.label(&m.rate);
+    });
+    ui.small(&m.hint);
+    ui.small(crate::media::AUDIO_NATIVE_NOTE);
+}
+
+/// Sholat panel (issue #18). Prayer times are deterministic astronomy, not an
+/// official Kemenag schedule; the hint says so and audio support stays honest.
+fn draw_sholat(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {
+    let s = match &snapshot.expanded {
+        Some(e) => &e.sholat,
+        None => return,
+    };
+    ui.heading(&s.next_name);
+    ui.horizontal(|ui| {
+        ui.strong(&s.next_time);
+        ui.label(&s.countdown);
+    });
+    ui.label(&s.moon);
+    for (name, time) in &s.times {
+        ui.horizontal(|ui| {
+            ui.label(name);
+            ui.strong(time);
+        });
+    }
+    ui.horizontal(|ui| {
+        ui.label("Lokasi");
+        ui.label(&s.city);
+        ui.label(&s.date);
+    });
+    ui.small(&s.hint);
+    ui.small(crate::media::AUDIO_NATIVE_NOTE);
 }
 
 fn draw_stub(ui: &mut egui::Ui, snapshot: &FrameSnapshot) {

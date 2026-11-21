@@ -4083,24 +4083,77 @@
       "source_pointer": "src/renderer/renderer.ts:506-561 (FIFO queue, 4200 ms, 350 ms gap); src/main/island.ts:129-152; src/main/bounds.ts:35 (BANNER_EXTRA=250)",
       "trigger": "fixed 2026-11-21 09:41; two fixture toasts arrive in one poll; first banner shows 4200 ms, 350 ms gap, then the second shows. Pill widens from 150x36 to 400x36 while a banner is active.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts", "Tick(4200)", "Tick(350)"] },
+        "interaction": {
+          "intents": [
+            "PollToasts",
+            "Tick(4200)",
+            "Tick(350)"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan Discord|body=Halo dari Budi|tone=notice|remaining=4200|shown=Pesan WhatsApp>Pesan Discord|queued=|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4121,24 +4174,78 @@
       "source_pointer": "src/renderer/renderer.ts:519-539 (state check before shift); src/main/island.ts:129-152 (mini -> pill while banner active)",
       "trigger": "fixed clock; banner context mini; two toasts arrive and wait (400 ms retry) instead of being shifted; the first wakes the notch to pill, then the banner ends and the notch returns to mini with no banner active.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["BannerContext(mini)", "PollToasts", "Tick(400)", "Tick(4200)"] },
+        "interaction": {
+          "intents": [
+            "BannerContext(mini)",
+            "PollToasts",
+            "Tick(400)",
+            "Tick(4200)"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=false|title=-|body=|tone=-|remaining=0|shown=Pesan WhatsApp|queued=Pesan Discord|context=mini|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4159,24 +4266,75 @@
       "source_pointer": "src/renderer/renderer.ts:608-637 (renderExtras); src/renderer/index.html:198-203 (Lanjutkan musik / Abaikan)",
       "trigger": "fixed clock; meeting fixture with app Zoom and mic button true; service bar shows 'Meeting mode · Zoom. Notifikasi tetap masuk.' while notices keep arriving. Offline and resume-offer branches are covered by src/notifications.rs unit tests.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts"] },
+        "interaction": {
+          "intents": [
+            "PollToasts"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4197,24 +4355,75 @@
       "source_pointer": "src/main/notifications.ts:43-75 (decodePayload), 96-118 (parseToast), 120-159 (friendlyApp/filetimeToMs), 166-248 (poll contract)",
       "trigger": "fixed clock; injectable adapter replays two fixture rows from high-water mark 0; recorded read-only request, 64-bit ids as text and FILETIME->epoch ms parse are asserted. No wpndatabase.db is opened.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts"] },
+        "interaction": {
+          "intents": [
+            "PollToasts"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4235,24 +4444,76 @@
       "source_pointer": "src/main/noticeLaunch.ts:95-117 (targetUrl), 127-194 (launchNotice/open); src/renderer/renderer.ts:1128-1137",
       "trigger": "fixed clock; fixture toast parsed; notice open records an AUMID focus intent shell:AppsFolder\\Discord but reports focused=false because the native build cannot verify a real foreground transition; no auto-paste.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts", "NoticeOpen"] },
+        "interaction": {
+          "intents": [
+            "PollToasts",
+            "NoticeOpen"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4273,24 +4534,76 @@
       "source_pointer": "src/main/noticeLaunch.ts:40-44 (REPLY_HINT/REPLY_UNFOCUSED), 196-215 (reply); src/renderer/renderer.ts:1139-1148,1152-1155",
       "trigger": "fixed clock; reply on the newest notice opens the source app and returns the honest unfocused hint. No inline reply, clipboard write or protocol auto-paste is performed.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts", "NoticeReply"] },
+        "interaction": {
+          "intents": [
+            "PollToasts",
+            "NoticeReply"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4311,24 +4624,77 @@
       "source_pointer": "src/renderer/renderer.ts:563-606 (4200 ms hint strip and dismissal); src/renderer/index.html:126 (#openHint)",
       "trigger": "fixed clock; show the open-state hint strip for the newest notice then dismiss it; exact 'app · body' text, 4200 ms budget and one recorded dismissal are asserted.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts", "HintShow", "HintDismiss"] },
+        "interaction": {
+          "intents": [
+            "PollToasts",
+            "HintShow",
+            "HintDismiss"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=1",
@@ -4349,24 +4715,75 @@
       "source_pointer": "src/renderer/renderer.ts:1089-1155 (renderNotices); src/renderer/index.html:204-208; src/main/main.ts:582-587 (never held); src/main/store.ts:162-168",
       "trigger": "fixed clock; two fixture-backed notices during a meeting; panel shows '2 notices', newest-first rows, exact open/reply aria labels, the runtime hint and the static HTML hint. Notices are never held during the meeting.",
       "fixture": {
-        "clock": { "year": 2026, "month": 11, "day": 21, "hour": 9, "minute": 41 },
-        "settings": { "position": "center", "style": "dynamic", "scale": "auto", "edge_margin": 4, "offset_x": 0, "offset_y": 0 },
-        "monitor": { "x": 0, "y": 0, "width": 1920, "height": 1080 },
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
         "dpi_scale": 1.0,
-        "interaction": { "intents": ["PollToasts"] },
+        "interaction": {
+          "intents": [
+            "PollToasts"
+          ]
+        },
         "notifications": {
           "high_water": "0",
           "toasts": [
-            { "id": "1", "aumid": "5319275A.WhatsAppDesktop!App", "at": "134000000000000000", "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>" },
-            { "id": "2", "aumid": "Discord", "at": "134000000000000001", "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>" }
+            {
+              "id": "1",
+              "aumid": "5319275A.WhatsAppDesktop!App",
+              "at": "134000000000000000",
+              "payload": "<toast><text>Pesan WhatsApp</text><text>Halo dari Andi</text></toast>"
+            },
+            {
+              "id": "2",
+              "aumid": "Discord",
+              "at": "134000000000000001",
+              "payload": "<toast><text>Pesan Discord</text><text>Halo dari Budi</text></toast>"
+            }
           ],
-          "service": { "meeting": true, "meeting_app": "Zoom", "online": true, "resume_offer": false }
+          "service": {
+            "meeting": true,
+            "meeting_app": "Zoom",
+            "online": true,
+            "resume_offer": false
+          }
         }
       },
       "expected": {
-        "clock_text": "09:41", "date_text": "21 Nov", "mode": "Pill", "click_through": false, "egui": "SKIPPED",
-        "logical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
-        "physical_rect": { "x": 885, "y": 4, "width": 150, "height": 36 },
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
         "notification_fingerprint": [
           "banner|active=true|title=Pesan WhatsApp|body=Halo dari Andi|tone=notice|remaining=4200|shown=Pesan WhatsApp|queued=Pesan Discord|context=pill|mini_awake=false|width_extra=250",
           "hint|visible=false|text=|remaining=0|dismissals=0",
@@ -4380,6 +4797,931 @@
         ]
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "MEDIA-TITLE-001",
+      "panel": "Media/title",
+      "source_pointer": "src/main/media.ts:16-46; src/renderer/renderer.ts:314-332,1646-1665",
+      "trigger": "fixture window title 'Lagu - Artis - YouTube Music' -> PollMedia; same state feeds the Pill marquee",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g5|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ],
+        "pill": {
+          "media_track_text": "Lagu - Artis",
+          "media_duplicated": false,
+          "media_speed": "short",
+          "tokens": [
+            "clock",
+            "cat",
+            "media"
+          ],
+          "cat_rail": "left",
+          "content_line": "content=clock-robot bar=[clock>cat>battery>media>mic] tokens=[clock>cat>media] battery=AC/ok greeting=true cat=center/left mic=off/false cam=unverified media=short/plain meeting=-",
+          "marks": "cat=center|mic=off|meeting=|battery=AC|tokens=clock,cat,media"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "No SMTC adapter in the native build; media is a window-title fixture only."
+      }
+    },
+    {
+      "id": "MEDIA-FALLBACK-002",
+      "panel": "Media/fallback",
+      "source_pointer": "src/renderer/index.html:228-229; src/main/media.ts:41-45",
+      "trigger": "no window title and no known player -> honest title-derived fallback",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia"
+          ]
+        },
+        "media": {
+          "windows": []
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=false|title=|artist=|song=",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g0|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Fallback copy 'Tidak ada lagu' / 'Putar musik di pemutar mana pun' is exact."
+      }
+    },
+    {
+      "id": "LRC-PARSE-003",
+      "panel": "Lyrics/LRC",
+      "source_pointer": "src/main/lyrics.ts:35-63; src/renderer/panels.ts:650-674,709-727",
+      "trigger": "synced LRC fixture -> three parsed lines, kind LRC, auto-start without Mulai",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia",
+            "FetchLyrics"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ],
+          "lyrics": {
+            "get": {
+              "synced_lyrics": "[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"
+            }
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=https://lrclib.net/api/get?artist_name=Lagu&track_name=Artis|search=https://lrclib.net/api/search?q=Lagu%20Artis|network=true|error=false",
+          "lyrics-parse|lines=3|kind=LRC|first=0.00|last=5.00",
+          "lyrics-state|text=Satu|at=0.00|total=5.00|running=true|speed=1|offset=0|state=Berputar|play=Jeda|rate=1,0×",
+          "lyrics-controls|play=Jeda|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g5|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=-0:05|pill_lyric=false"
+        ],
+        "music_strings": {
+          "title": "Artis",
+          "sub": "Lagu",
+          "time_cur": "0:00",
+          "time_end": "-0:05",
+          "progress_title": "",
+          "lyric_heading": "Lyrics",
+          "lyric_meta": "3 baris · LRC",
+          "lyric_state": "Berputar",
+          "lyric_empty": "Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.",
+          "lyric_play": "Jeda",
+          "lyric_reset": "Ulang",
+          "rate": "1,0×"
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Request/parse contracts are recorded against fixtures; no live lrclib call."
+      }
+    },
+    {
+      "id": "LRC-OFFSET-SPEED-004",
+      "panel": "Lyrics/timeline",
+      "source_pointer": "src/renderer/panels.ts:676-680,753-757; src/renderer/renderer.ts:1673-1685",
+      "trigger": "speed 1.5 and offset -2 s applied to a 2500 ms tick -> at=1.75, progress 0:01/-0:03",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia",
+            "FetchLyrics",
+            "SetFloat(lyricsSpeed,1.5)",
+            "SetFloat(lyricsOffsetSec,-2)",
+            "LyricTick(2500)"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ],
+          "lyrics": {
+            "get": {
+              "synced_lyrics": "[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"
+            }
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=https://lrclib.net/api/get?artist_name=Lagu&track_name=Artis|search=https://lrclib.net/api/search?q=Lagu%20Artis|network=true|error=false",
+          "lyrics-parse|lines=3|kind=LRC|first=0.00|last=5.00",
+          "lyrics-state|text=Satu|at=1.75|total=5.00|running=true|speed=1.5|offset=-2|state=Berputar|play=Jeda|rate=1,5×",
+          "lyrics-controls|play=Jeda|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g5|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:01|end=-0:03|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Progress is bound to the lyric timeline; no invented song duration."
+      }
+    },
+    {
+      "id": "LRC-OFFLINE-005",
+      "panel": "Lyrics/offline",
+      "source_pointer": "src/main/lyrics.ts:35-63; src/renderer/panels.ts:688-696",
+      "trigger": "network unavailable and malformed synced lyrics -> honest empty state",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia",
+            "FetchLyrics"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ],
+          "lyrics": {
+            "network_available": false,
+            "get": {
+              "synced_lyrics": "no timestamp here"
+            }
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=https://lrclib.net/api/get?artist_name=Lagu&track_name=Artis|search=https://lrclib.net/api/search?q=Lagu%20Artis|network=false|error=true",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Lirik tidak ditemukan untuk lagu ini · tempel manual di Settings > Music.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g5|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Missing network and malformed lyrics never fabricate a line."
+      }
+    },
+    {
+      "id": "COLORS-SEARCH-006",
+      "panel": "Music/colors",
+      "source_pointer": "src/main/musicColors.ts:183-250; src/renderer/renderer.ts:1571-1618",
+      "trigger": "iTunes fixture search -> artwork upgrade -> documented deep palette",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia",
+            "FetchColors"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ],
+          "colors": {
+            "search_results": [
+              {
+                "track_name": "Lagu",
+                "artwork_url_100": "https://is1.example/abc/100x100bb.jpg"
+              }
+            ],
+            "artwork_colors": [
+              "#808080",
+              "#808080",
+              "#808080"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=https://itunes.apple.com/search?term=Lagu%20Artis&entity=song&limit=6|artwork=https://is1.example/abc/300x300bb.jpg|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=itunes|gradient=g5|palette=#8b3b18|#8b1881|#35188b",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Artwork bytes are a fixture; only three hex colours cross the adapter boundary."
+      }
+    },
+    {
+      "id": "COLORS-FALLBACK-007",
+      "panel": "Music/colors",
+      "source_pointer": "src/renderer/renderer.ts:1573-1604,1640-1644",
+      "trigger": "no artwork result -> deterministic g0..g5 fallback for title 'Lagu'",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "PollMedia",
+            "FetchColors"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=https://itunes.apple.com/search?term=Lagu%20Artis&entity=song&limit=6|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=fallback|gradient=g5|palette=#2a7a7a|#1f4278|#101f38",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "g0 exact hex #8a3b2a / #6b2350 / #241436."
+      }
+    },
+    {
+      "id": "ADHAN-TRIGGER-008",
+      "panel": "Worship/audio",
+      "source_pointer": "src/renderer/panels.ts:592-619,230-258",
+      "trigger": "adhan enabled with no audio file -> 740 Hz double beep and exact worship notice",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "SetBool(adhanEnabled,true)",
+            "AdhanTrigger(Dzuhur)"
+          ]
+        },
+        "media": {
+          "adhan": {
+            "slot": "Dzuhur"
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=false|title=|artist=|song=",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g0|palette=",
+          "adhan|slot=Dzuhur|enabled=true|outcome=beep|fajr=false|volume=70|file=-|notify=Dzuhur sudah masuk.|pause_music=false|tone_hz=740|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Audio playback is unsupported natively; the outcome is reported honestly."
+      }
+    },
+    {
+      "id": "PANEL-MUSIC-009",
+      "panel": "Expanded/Music",
+      "source_pointer": "src/renderer/index.html:221-279; src/renderer/renderer.ts:1547-1703",
+      "trigger": "open the Music tab with fixture track and synced LRC -> exact panel strings",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(music)",
+            "PollMedia",
+            "FetchLyrics"
+          ]
+        },
+        "media": {
+          "windows": [
+            {
+              "process": "chrome.exe",
+              "title": "Lagu - Artis - YouTube Music"
+            }
+          ],
+          "lyrics": {
+            "get": {
+              "synced_lyrics": "[0:00.00]Satu\n[0:02.50]Dua\n[0:05.00]Tiga"
+            }
+          }
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 200
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=true|title=Lagu - Artis|artist=Lagu|song=Artis",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=https://lrclib.net/api/get?artist_name=Lagu&track_name=Artis|search=https://lrclib.net/api/search?q=Lagu%20Artis|network=true|error=false",
+          "lyrics-parse|lines=3|kind=LRC|first=0.00|last=5.00",
+          "lyrics-state|text=Satu|at=0.00|total=5.00|running=true|speed=1|offset=0|state=Berputar|play=Jeda|rate=1,0×",
+          "lyrics-controls|play=Jeda|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g5|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=-0:05|pill_lyric=false"
+        ],
+        "music_strings": {
+          "title": "Artis",
+          "sub": "Lagu",
+          "time_cur": "0:00",
+          "time_end": "-0:05",
+          "progress_title": "",
+          "lyric_heading": "Lyrics",
+          "lyric_meta": "3 baris · LRC",
+          "lyric_state": "Berputar",
+          "lyric_empty": "Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.",
+          "lyric_play": "Jeda",
+          "lyric_reset": "Ulang",
+          "rate": "1,0×"
+        },
+        "active_tab": "music",
+        "persisted_last_tab": "music",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED"
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Music is now a real fixture-backed panel in the native tab registry."
+      }
+    },
+    {
+      "id": "PANEL-SHOLAT-010",
+      "panel": "Expanded/Sholat",
+      "source_pointer": "src/renderer/index.html:306-329; src/renderer/panels.ts:105-220,483-586",
+      "trigger": "open the Sholat tab at fixture 2026-11-21 09:41 -> five Jakarta prayer rows and honest hint",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(sholat)"
+          ]
+        },
+        "media": {
+          "prayer_city": "Jakarta"
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 164
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 164
+        },
+        "media_fingerprint": [
+          "media|source=window-title|smtc=false|playing=false|title=|artist=|song=",
+          "media-fallback|title=Tidak ada lagu|sub=Putar musik di pemutar mana pun",
+          "lyrics-request|base=https://lrclib.net/api|get=-|search=-|network=true|error=false",
+          "lyrics-parse|lines=0|kind=none|first=0.00|last=0.00",
+          "lyrics-state|text=-|at=0.00|total=0.00|running=false|speed=1|offset=0|state=Berhenti|play=Mulai|rate=1,0×",
+          "lyrics-controls|play=Mulai|reset=Ulang|empty=Belum ada lirik. Tempel teks LRC di Settings > Music, lalu tekan Mulai bersamaan dengan lagu.|hint=Tempel lirik berformat LRC di Settings > Music. Windows tidak membuka posisi lagu, jadi tekan Mulai bersamaan dengan lagu; kecepatan dan geseran waktu mengatur sinkronnya.",
+          "colors-request|url=-|artwork=-|network=true|upgrade=/100x100bb.jpg -> /300x300bb.jpg",
+          "colors|source=none|gradient=g0|palette=",
+          "adhan|slot=-|enabled=false|outcome=none|fajr=false|volume=0|file=-|notify=-|pause_music=false|tone_hz=0|native=no WebAudio/file playback in native build; audio outcome reported honestly",
+          "time|cur=0:00|end=--:--|pill_lyric=false"
+        ],
+        "sholat_strings": {
+          "city": "Jakarta",
+          "next_name": "Dzuhur",
+          "next_time": "11.42",
+          "countdown": "2j1m lagi",
+          "date": "21 Nov",
+          "moon": "☀",
+          "hint": "Perkiraan astronomis (Fajr 20°, Isha 18°). Bukan jadwal resmi Kemenag; untuk ibadah gunakan sumber resmi.",
+          "times": [
+            [
+              "Subuh",
+              "04.05"
+            ],
+            [
+              "Dzuhur",
+              "11.42"
+            ],
+            [
+              "Ashar",
+              "15.05"
+            ],
+            [
+              "Maghrib",
+              "17.54"
+            ],
+            [
+              "Isya",
+              "19.08"
+            ]
+          ],
+          "empty": "Belum ada jadwal. Tambahkan di Settings > Worship."
+        },
+        "active_tab": "sholat",
+        "persisted_last_tab": "sholat",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED"
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "Astronomical approximation only; the hint says it is not an official Kemenag schedule."
+      }
     }
   ]
 }
