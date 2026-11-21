@@ -28,6 +28,7 @@ use crate::geometry::{
 };
 use crate::panels;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 /// Schema version enforced by the harness. Later contract changes must bump
 /// this value and migrate the committed fixture explicitly.
@@ -209,12 +210,31 @@ pub struct RowExpected {
     pub settings_general: Option<Vec<String>>,
     #[serde(default)]
     pub settings_appearance: Option<Vec<String>>,
+    /// Issue #15: exact fingerprint for any of the twelve pages, including
+    /// the ten pages flipped from honest stubs to real native pages.
+    #[serde(default)]
+    pub settings_page_content: Option<PageFingerprintExpected>,
+    /// Arbitrary persisted keys asserted against canonical `CoreSettings`.
+    /// Keys are the serde field names (`pillLyrics`, `robotEyeColor`, ...).
+    #[serde(default)]
+    pub core_values: Option<Map<String, Value>>,
+    /// The same keys after an in-memory JSON save/load round-trip.
+    #[serde(default)]
+    pub persist_core_values: Option<Map<String, Value>>,
     /// Core values after applied setting intents (immediate re-application).
     #[serde(default)]
     pub core_expect: Option<CoreExpected>,
     /// Values after an in-memory JSON save/load round-trip (no HOME write).
     #[serde(default)]
     pub persist_round_trip: Option<CoreExpected>,
+}
+
+/// Exact fingerprint of one Settings page (`page|...`, `section|...`, rows).
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct PageFingerprintExpected {
+    pub page: String,
+    pub lines: Vec<String>,
 }
 
 /// Exact shell strings from `src/settings/settings.html:10-27`.
@@ -641,6 +661,23 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
             failures.push(format!("settings_appearance: expected {expected:?}, got {got:?}"));
         }
     }
+    if let Some(expected) = &row.expected.settings_page_content {
+        let page = crate::settings::SettingsPage::parse(&expected.page);
+        let got = settings_view.content(page).fingerprint();
+        if got != expected.lines {
+            failures.push(format!(
+                "settings_page_content({}): expected {:?}, got {:?}",
+                expected.page, expected.lines, got
+            ));
+        }
+    }
+    if let Some(expected) = &row.expected.core_values {
+        failures.extend(crate::settings::core_value_mismatches(expected, &state.core));
+    }
+    if let Some(expected) = &row.expected.persist_core_values {
+        let reloaded = crate::settings::from_json(&crate::settings::to_json(&state.core));
+        failures.extend(crate::settings::core_value_mismatches(expected, &reloaded));
+    }
     if let Some(expected) = &row.expected.core_expect {
         failures.extend(expected.mismatches(&state.core));
     }
@@ -837,6 +874,32 @@ mod tests {
         let result = evaluate_row(&row);
         assert!(!result.passed());
         assert!(result.failures.iter().any(|f| f.contains("card_width")));
+    }
+
+    #[test]
+    fn golden_probe_detects_wrong_page_content_and_core_value() {
+        let mut row = synthetic_row();
+        row.fixture.interaction.intents = vec![
+            "OpenSettings".into(),
+            "SettingsPage(Robot)".into(),
+            "SetText(robotEyeColor,#b48cff)".into(),
+        ];
+        row.expected.mode = "Expanded Mode".into();
+        row.expected.egui = "MOUNTED".into();
+        row.expected.logical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.physical_rect = RectFixture { x: 780, y: 4, width: 360, height: 242 };
+        row.expected.settings_page = Some("Robot".into());
+        row.expected.settings_page_content = Some(PageFingerprintExpected {
+            page: "Robot".into(),
+            lines: vec!["page|Wrong".into()],
+        });
+        let mut values = Map::new();
+        values.insert("robotEyeColor".into(), Value::String("#ffffff".into()));
+        row.expected.core_values = Some(values);
+        let result = evaluate_row(&row);
+        assert!(!result.passed());
+        assert!(result.failures.iter().any(|f| f.contains("settings_page_content")));
+        assert!(result.failures.iter().any(|f| f.contains("core.robotEyeColor")));
     }
 
     #[test]

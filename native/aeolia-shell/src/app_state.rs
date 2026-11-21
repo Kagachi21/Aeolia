@@ -65,7 +65,7 @@ impl OpenSource {
 
 /// The only interaction vocabulary the canonical state accepts. egui and the
 /// Win32 shell report intents; `AppState::apply` is the sole mutator.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Intent {
     Open(OpenSource),
     Close,
@@ -325,9 +325,11 @@ impl AppState {
                         self.settings_page = page;
                     }
                 }
-                geometry_edit => {
-                    // The ONLY mutation path for canonical settings.
-                    geometry_edit.apply_to(&mut self.core);
+                edit => {
+                    // The ONLY mutation path for canonical settings. Geometry
+                    // keys re-apply immediately through `geometry()`; every
+                    // other key updates canonical state honestly (#15).
+                    edit.apply_to(&mut self.core);
                 }
             },
         }
