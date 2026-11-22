@@ -1,0 +1,12 @@
+{
+  "schema": "aeolia.nsis.validated-source.v1",
+  "source_revision": "d395ca39fd7bfaf9b794c90f30268325ebbb2e0f",
+  "source_revision_short": "d395ca39fd7b",
+  "native_tree_path": "native/aeolia-shell",
+  "native_tree_hash": "42296028ca20bbfa014f687ed47d0a2da3378c3f",
+  "shader_tree_path": "shaders",
+  "shader_tree_hash": "ae9fcefaa7ed4a5927b53bf95ccae07050d052cf",
+  "matrix_report_path": "native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md",
+  "matrix_report_sha256": "228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164",
+  "note": "Pinned validated native source target for NSIS packaging. This is NOT the packaging commit HEAD: packaging-only commits must not invalidate an installer built from this validated native source. Update this file explicitly when a new native source revision is validated, after archiving stale artifacts."
+}

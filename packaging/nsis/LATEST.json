@@ -1,0 +1,9 @@
+{
+    "schema":  "aeolia.nsis.latest.v1",
+    "source_revision":  "d395ca39fd7bfaf9b794c90f30268325ebbb2e0f",
+    "build_record":  "build-record-d395ca39fd7b.json",
+    "installer":  "AeoliaNative-d395ca39fd7b.exe",
+    "binary_sha256":  "8850e9ab70cda6a207af25b10fcc9365f48b8a8eef46a67e82770e292e081dbd",
+    "installer_sha256":  "1752ba8f3976c77a82213279e243b422d69253d8e49fe189a1f1e050c0650c4c",
+    "updated_utc":  "2026-11-22T00:32:07Z"
+}
