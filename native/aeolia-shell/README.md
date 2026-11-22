@@ -23,6 +23,11 @@ cargo run -- --matrix --fixture /abs/path/to/fixture.json --json
 cargo run                         # live Pill: visible topmost HWND, 1 s clock timer, message loop
 ```
 
+The shipped binary is a Windows GUI-subsystem executable. Launching it from
+Explorer or the Start Menu opens the island directly; no CMD console window is
+allocated. The `--matrix`, `--matrix --json` and `--self-test` commands still
+print their reports when invoked from a terminal.
+
 The `--matrix` path is the reusable gate for later tickets: it loads the
 fixture, recomputes every row with the same pure modules the runtime uses and
 exits nonzero on any mismatch, malformed fixture or unsupported schema. It
