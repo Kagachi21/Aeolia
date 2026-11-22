@@ -13,6 +13,11 @@ tree hashes, the gate commands and exit codes, the detected OS and smoke scope,
 the exact artifact identity, the known issues, the rollout statement, and the
 two-line verdict.
 
+Post-record GUI launch fix: see
+`docs/native-glass-gui-launch-fix-2026-11-22.md`. It supersedes only the launch
+and installer artifact identity; parity, gates, known issues and rollout verdict
+remain unchanged.
+
 ## 1. Exact tested revision and source tree
 
 | Item | Exact value |

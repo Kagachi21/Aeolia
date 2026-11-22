@@ -1,9 +1,9 @@
 {
   "schema": "aeolia.nsis.validated-source.v1",
-  "source_revision": "d395ca39fd7bfaf9b794c90f30268325ebbb2e0f",
-  "source_revision_short": "d395ca39fd7b",
+  "source_revision": "469d5d30c96820b1d34978709a2356980db40050",
+  "source_revision_short": "469d5d3",
   "native_tree_path": "native/aeolia-shell",
-  "native_tree_hash": "42296028ca20bbfa014f687ed47d0a2da3378c3f",
+  "native_tree_hash": "d8a2f8cf5b7eb42293edbee76848ea5c39dfc06f",
   "shader_tree_path": "shaders",
   "shader_tree_hash": "ae9fcefaa7ed4a5927b53bf95ccae07050d052cf",
   "matrix_report_path": "native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md",
