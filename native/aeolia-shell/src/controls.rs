@@ -723,10 +723,30 @@ mod win32 {
         pub fn DestroyPhysicalMonitors(size: u32, array: *mut PhysicalMonitor) -> i32;
     }
 
+    #[repr(C)]
+    pub struct ProcessMemoryCountersEx {
+        pub cb: u32,
+        pub page_fault_count: u32,
+        pub peak_working_set_size: usize,
+        pub working_set_size: usize,
+        pub quota_peak_non_paged_pool_usage: usize,
+        pub quota_non_paged_pool_usage: usize,
+        pub quota_peak_paged_pool_usage: usize,
+        pub quota_paged_pool_usage: usize,
+        pub quota_peak_page_file_usage: usize,
+        pub quota_page_file_usage: usize,
+        pub private_usage: usize,
+    }
+
     #[link(name = "psapi")]
     extern "system" {
         pub fn EnumProcesses(pids: *mut u32, cb: u32, needed: *mut u32) -> i32;
         pub fn EmptyWorkingSet(h_process: isize) -> i32;
+        pub fn GetProcessMemoryInfo(
+            h_process: isize,
+            counters: *mut ProcessMemoryCountersEx,
+            cb: u32,
+        ) -> i32;
     }
 
     #[link(name = "kernel32")]
@@ -734,6 +754,7 @@ mod win32 {
         pub fn GlobalMemoryStatusEx(buffer: *mut MemoryStatusEx) -> i32;
         pub fn OpenProcess(access: u32, inherit: i32, pid: u32) -> isize;
         pub fn CloseHandle(handle: isize) -> i32;
+        pub fn GetCurrentProcess() -> isize;
     }
 }
 
@@ -899,6 +920,49 @@ pub fn clean_ram_win32() -> (bool, i64, i64, i64) {
             0
         };
         (true, freed, trimmed, denied)
+    }
+}
+
+/// Read-only working-set size of THIS process in MiB. `0` is honest
+/// "unavailable", never an invented measurement.
+#[allow(dead_code)]
+pub fn process_working_set_win32() -> u64 {
+    unsafe {
+        let mut counters = win32::ProcessMemoryCountersEx {
+            cb: std::mem::size_of::<win32::ProcessMemoryCountersEx>() as u32,
+            page_fault_count: 0,
+            peak_working_set_size: 0,
+            working_set_size: 0,
+            quota_peak_non_paged_pool_usage: 0,
+            quota_non_paged_pool_usage: 0,
+            quota_peak_paged_pool_usage: 0,
+            quota_paged_pool_usage: 0,
+            quota_peak_page_file_usage: 0,
+            quota_page_file_usage: 0,
+            private_usage: 0,
+        };
+        let ok = win32::GetProcessMemoryInfo(
+            win32::GetCurrentProcess(),
+            &mut counters,
+            counters.cb,
+        ) != 0;
+        if ok { (counters.working_set_size / 1_048_576) as u64 } else { 0 }
+    }
+}
+
+/// Bounded, self-only Clean RAM probe for `--diagnose-os` (issue #27).
+///
+/// Unlike `clean_ram_win32`, this trims ONLY the diagnostic process via
+/// `EmptyWorkingSet(GetCurrentProcess())`. It is explicit, reversible (Windows
+/// pages trimmed pages back in on demand) and touches no other process. The
+/// returned tuple is `(api_succeeded, before_mib, after_mib)`; no freed-byte
+/// claim is inferred from a system-wide reading.
+#[allow(dead_code)]
+pub fn clean_ram_self_probe() -> (bool, u64, u64) {
+    let before = process_working_set_win32();
+    unsafe {
+        let ok = win32::EmptyWorkingSet(win32::GetCurrentProcess()) != 0;
+        (ok, before, process_working_set_win32())
     }
 }
 

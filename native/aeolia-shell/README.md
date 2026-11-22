@@ -20,6 +20,10 @@ cargo run -- --matrix              # pure Golden Matrix probe; no window/GPU/net
 cargo run -- --matrix --json       # machine-readable report on stdout (pure JSON)
 cargo run -- --matrix --json-out target/golden-matrix.json
 cargo run -- --matrix --fixture /abs/path/to/fixture.json --json
+cargo run -- --screenshot <path>  # ADVISORY real D3D11 back-buffer PNG (issue #27)
+cargo run -- --screenshot <path> --frames 2
+cargo run -- --diagnose-os        # bounded, honest real-OS adapter probe (issue #27)
+cargo run -- --diagnose-os --json # same probe, pure JSON on stdout
 cargo run                         # live Pill: visible topmost HWND, 1 s clock timer, message loop
 ```
 
@@ -335,6 +339,35 @@ harness echoes it into the JSON report for traceability but never opens,
 decodes, compares or gates on the image. A path that does not exist is fine.
 Pixel/visual parity remains out of scope (ADR-0004); anti-slop/UI findings stay
 advisory unless they change recorded content or behavior.
+
+### Issue #27: advisory screenshot and honest OS diagnostics
+
+`--screenshot <path> [--frames N]` is the fix for the GDI blind spot:
+`CopyFromScreen`/`PrintWindow` cannot read a D3D11 flip-model swap chain, so
+this path creates the real island, renders `N` bounded frames (default 1,
+cap 16), copies the composed back buffer into a CPU-readable staging texture
+BEFORE `Present`, maps it and writes a real PNG with the same encoder the
+fixture path uses. It is **advisory evidence only** — never a pixel gate, never
+a Golden Matrix assertion, never a parity claim. A mapping/content/empty-frame
+failure exits nonzero and writes no misleading file. The temporary window is
+hidden, so normal GUI launch behavior (double-click opens the island, no CMD
+window) is unchanged.
+
+`--diagnose-os [--json]` reports only states actually observed in this
+process. Hotkey registration is a bounded register-then-unregister on a hidden
+window with one unlikely combo; DDC/CI is a read-only `GetMonitorBrightness`
+query with no write; Clean RAM trims only the diagnostic process itself and is
+reversible; media keys are reported `observed: false` because probing them
+would send real keystrokes. Every item carries `observed`, `supported`,
+`error` and `evidence`. `supported: null` means no safe observation existed —
+never a pass. Nothing in this report feeds a gate or a support claim about an
+unobserved state.
+
+The five `GEOMETRY-*` Golden Matrix rows and the matching self-test steps
+cover `dpi_scale=1.25`, `1.5` and 90/270-degree rotated-monitor geometry,
+including a negative-origin monitor clamp. They are **deterministic pure
+geometry proofs** computed by `geometry.rs`; they are NOT live Windows DPI or
+rotation verification and never claim an OS-reported value.
 
 ### Negative self-proof
 

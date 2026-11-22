@@ -33,13 +33,14 @@ use windows::Win32::Graphics::Direct3D::{
 };
 use windows::Win32::Graphics::Direct3D11::{
     D3D11CreateDeviceAndSwapChain, D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_SHADER_RESOURCE,
-    D3D11_BUFFER_DESC, D3D11_COMPARISON_NEVER, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_SAMPLER_DESC,
+    D3D11_BUFFER_DESC, D3D11_COMPARISON_NEVER, D3D11_CPU_ACCESS_READ, D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+    D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_SAMPLER_DESC,
     D3D11_SDK_VERSION, D3D11_SHADER_RESOURCE_VIEW_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC_0,
     D3D11_SUBRESOURCE_DATA, D3D11_TEX2D_SRV, D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP,
-    D3D11_USAGE_DEFAULT, D3D11_VIEWPORT, D3D11_CREATE_DEVICE_BGRA_SUPPORT, ID3D11Buffer,
-    ID3D11DepthStencilView, ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader,
-    ID3D11RenderTargetView, ID3D11SamplerState, ID3D11ShaderResourceView, ID3D11Texture2D,
-    ID3D11VertexShader,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11_VIEWPORT, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+    ID3D11Buffer, ID3D11DepthStencilView, ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader,
+    ID3D11RenderTargetView, ID3D11Resource, ID3D11SamplerState, ID3D11ShaderResourceView,
+    ID3D11Texture2D, ID3D11VertexShader,
 };
 use windows::Win32::Graphics::DirectWrite::{
     DWriteCreateFactory, DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL,
@@ -105,6 +106,22 @@ pub struct FrameReport {
     pub present_hr: i32,
 }
 
+/// One CPU-readable copy of the composed D3D11 back buffer.
+///
+/// This is ADVISORY EVIDENCE ONLY (issue #27). It is never compared by the
+/// Golden Matrix, never used as a pixel gate, and never claimed as pixel
+/// parity with any other renderer. It exists so a human can see a real frame
+/// of the native island instead of a GDI capture of a flip-model swap chain.
+#[derive(Clone, Debug)]
+pub struct BackBufferCapture {
+    /// Packed top-down RGBA bytes (BGRA from the swap chain is converted here).
+    pub rgba: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    /// Honest provenance. Always `d3d11-back-buffer-readback`.
+    pub source: &'static str,
+}
+
 pub struct RenderHost {
     // Held explicitly for app lifetime: never rely on a D2D target being the
     // last reference to the D3D device (ADR-0005).
@@ -134,6 +151,13 @@ pub struct RenderHost {
     feature_level: u32,
     width: u32,
     height: u32,
+    /// One-shot advisory readback request. Set by
+    /// `request_back_buffer_capture`, consumed immediately before Present.
+    pending_back_buffer_capture: bool,
+    /// Result of the last requested readback; taken by
+    /// `take_back_buffer_capture`. An `Err` is an honest failure, never a
+    /// placeholder image.
+    last_back_buffer_capture: Option<std::result::Result<BackBufferCapture, String>>,
 }
 
 fn glass_constants(width: f32, height: f32) -> GlassConstants {
@@ -458,6 +482,8 @@ impl RenderHost {
                     feature_level: feature_level.0 as u32,
                     width,
                     height,
+                    pending_back_buffer_capture: false,
+                    last_back_buffer_capture: None,
                 },
                 report,
             ))
@@ -655,6 +681,113 @@ impl RenderHost {
         Ok(())
     }
 
+    /// Request a one-shot advisory copy of the composed back buffer. The copy
+    /// happens inside `render_frame` BEFORE Present, while the swap-chain
+    /// contents are still defined. This is never a Golden Matrix or pixel gate.
+    pub fn request_back_buffer_capture(&mut self) {
+        self.pending_back_buffer_capture = true;
+        self.last_back_buffer_capture = None;
+    }
+
+    /// Take the result of the last requested readback. `None` means no frame
+    /// was rendered after the request. Calling this consumes the result so a
+    /// stale image can never be attributed to a later command.
+    pub fn take_back_buffer_capture(
+        &mut self,
+    ) -> Option<std::result::Result<BackBufferCapture, String>> {
+        self.last_back_buffer_capture.take()
+    }
+
+    /// Copy the composed back buffer into a CPU-readable staging texture, map
+    /// it and convert BGRA scanlines into packed RGBA. Any mapping failure,
+    /// protected/device-lost state, short row pitch or all-zero frame returns
+    /// an honest error: a blank image is never passed off as a capture.
+    fn read_back_buffer(&self) -> std::result::Result<BackBufferCapture, String> {
+        unsafe {
+            let back: ID3D11Texture2D = self
+                .swapchain
+                .GetBuffer(0)
+                .map_err(|e| format!("D3D11 back-buffer access failed: {e}"))?;
+            let mut desc = D3D11_TEXTURE2D_DESC::default();
+            back.GetDesc(&mut desc);
+            if desc.Width == 0 || desc.Height == 0 {
+                return Err("D3D11 back buffer has empty dimensions".to_string());
+            }
+            // A swap-chain back buffer is single-sampled. CopyResource needs a
+            // staging texture with identical format and extents.
+            let staging_desc = D3D11_TEXTURE2D_DESC {
+                Width: desc.Width,
+                Height: desc.Height,
+                MipLevels: 1,
+                ArraySize: 1,
+                Format: desc.Format,
+                SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                Usage: D3D11_USAGE_STAGING,
+                BindFlags: 0,
+                CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                MiscFlags: 0,
+            };
+            let mut staging: Option<ID3D11Texture2D> = None;
+            self.device
+                .CreateTexture2D(&staging_desc, None, Some(&mut staging))
+                .map_err(|e| format!("D3D11 staging texture creation failed: {e}"))?;
+            let staging =
+                staging.ok_or_else(|| "D3D11 staging texture unavailable".to_string())?;
+            let staging_resource: &ID3D11Resource = &staging;
+            let back_resource: &ID3D11Resource = &back;
+            self.context.CopyResource(staging_resource, back_resource);
+
+            let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+            self.context
+                .Map(staging_resource, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+                .map_err(|e| {
+                    format!("D3D11 staging map failed (protected/content or device lost): {e}")
+                })?;
+            if mapped.pData.is_null() {
+                self.context.Unmap(staging_resource, 0);
+                return Err("D3D11 staging map returned a null pointer".to_string());
+            }
+            let width = desc.Width as usize;
+            let height = desc.Height as usize;
+            let row_bytes = width * 4;
+            let pitch = mapped.RowPitch as usize;
+            if pitch < row_bytes {
+                self.context.Unmap(staging_resource, 0);
+                return Err(format!(
+                    "D3D11 staging row pitch {pitch} < {row_bytes} (content unavailable)"
+                ));
+            }
+            let mut rgba = vec![0u8; row_bytes * height];
+            for y in 0..height {
+                let src = (mapped.pData as *const u8).add(y * pitch);
+                for x in 0..width {
+                    let b = *src.add(x * 4);
+                    let g = *src.add(x * 4 + 1);
+                    let r = *src.add(x * 4 + 2);
+                    let a = *src.add(x * 4 + 3);
+                    let start = y * row_bytes + x * 4;
+                    rgba[start] = r;
+                    rgba[start + 1] = g;
+                    rgba[start + 2] = b;
+                    rgba[start + 3] = a;
+                }
+            }
+            self.context.Unmap(staging_resource, 0);
+            if rgba.iter().all(|byte| *byte == 0) {
+                return Err(
+                    "D3D11 back-buffer readback produced an all-zero frame (content unavailable)"
+                        .to_string(),
+                );
+            }
+            Ok(BackBufferCapture {
+                rgba,
+                width: desc.Width,
+                height: desc.Height,
+                source: "d3d11-back-buffer-readback",
+            })
+        }
+    }
+
     /// Render one immutable frame snapshot. The host never owns canonical
     /// state; Expanded Mode intents are returned for `AppState::apply`.
     pub fn render_frame(
@@ -766,6 +899,15 @@ impl RenderHost {
             } else {
                 ("SKIPPED (egui only in Expanded Mode)", Vec::new())
             };
+
+            // 4b. Optional advisory back-buffer readback. It MUST happen
+            // before Present: with DXGI_SWAP_EFFECT_DISCARD the back-buffer
+            // contents are undefined once Present returns. This never feeds
+            // state, matrix rows or pixel assertions.
+            if self.pending_back_buffer_capture {
+                self.pending_back_buffer_capture = false;
+                self.last_back_buffer_capture = Some(self.read_back_buffer());
+            }
 
             // 5. Present on the same swap chain.
             let present_hr = self

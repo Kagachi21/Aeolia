@@ -10350,6 +10350,297 @@
         "persisted_last_tab": "today"
       },
       "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test"
+    },
+    {
+      "id": "GEOMETRY-DPI-125-001",
+      "panel": "Pill",
+      "source_pointer": "native/aeolia-shell/src/geometry.rs:rotated_physical_rect",
+      "trigger": "fixed clock, default 1920x1080 monitor, 125% DPI, no rotation Deterministic pure-geometry proof (issue #27): exact logical/physical rects computed by geometry.rs. NOT live Windows DPI/rotation verification.",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.25
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 1106,
+          "y": 5,
+          "width": 188,
+          "height": 45
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/GEOMETRY-DPI-125-001.png",
+        "note": "Advisory pointer only. These rows are deterministic pure-geometry proofs, NOT live Windows DPI/rotation verification; no pixel gate."
+      }
+    },
+    {
+      "id": "GEOMETRY-DPI-150-002",
+      "panel": "Pill",
+      "source_pointer": "native/aeolia-shell/src/geometry.rs:rotated_physical_rect",
+      "trigger": "fixed clock, default 1920x1080 monitor, 150% DPI, no rotation Deterministic pure-geometry proof (issue #27): exact logical/physical rects computed by geometry.rs. NOT live Windows DPI/rotation verification.",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.5
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 1328,
+          "y": 6,
+          "width": 225,
+          "height": 54
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/GEOMETRY-DPI-150-002.png",
+        "note": "Advisory pointer only. These rows are deterministic pure-geometry proofs, NOT live Windows DPI/rotation verification; no pixel gate."
+      }
+    },
+    {
+      "id": "GEOMETRY-ROTATE-90-003",
+      "panel": "Pill",
+      "source_pointer": "native/aeolia-shell/src/geometry.rs:rotated_physical_rect",
+      "trigger": "fixed clock, default monitor, 100% DPI, 90-degree rotation Deterministic pure-geometry proof (issue #27): exact logical/physical rects computed by geometry.rs. NOT live Windows DPI/rotation verification.",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "rotation_deg": 90
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "rotated_physical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 36,
+          "height": 150
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/GEOMETRY-ROTATE-90-003.png",
+        "note": "Advisory pointer only. These rows are deterministic pure-geometry proofs, NOT live Windows DPI/rotation verification; no pixel gate."
+      }
+    },
+    {
+      "id": "GEOMETRY-ROTATE-270-004",
+      "panel": "Pill",
+      "source_pointer": "native/aeolia-shell/src/geometry.rs:rotated_physical_rect",
+      "trigger": "fixed clock, default monitor, 125% DPI, 270-degree rotation Deterministic pure-geometry proof (issue #27): exact logical/physical rects computed by geometry.rs. NOT live Windows DPI/rotation verification.",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.25,
+        "rotation_deg": 270
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": 885,
+          "y": 4,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": 1106,
+          "y": 5,
+          "width": 188,
+          "height": 45
+        },
+        "rotated_physical_rect": {
+          "x": 1106,
+          "y": 5,
+          "width": 45,
+          "height": 188
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/GEOMETRY-ROTATE-270-004.png",
+        "note": "Advisory pointer only. These rows are deterministic pure-geometry proofs, NOT live Windows DPI/rotation verification; no pixel gate."
+      }
+    },
+    {
+      "id": "GEOMETRY-ROTATE-CLAMP-005",
+      "panel": "Pill",
+      "source_pointer": "native/aeolia-shell/src/geometry.rs:rotated_physical_rect",
+      "trigger": "secondary monitor at x=-1920, 125% DPI, 90-degree rotation, drag offset 10000 Deterministic pure-geometry proof (issue #27): exact logical/physical rects computed by geometry.rs. NOT live Windows DPI/rotation verification.",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 10000,
+          "offset_y": -10000
+        },
+        "monitor": {
+          "x": -1920,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.25,
+        "rotation_deg": 90
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Pill",
+        "click_through": false,
+        "egui": "SKIPPED",
+        "logical_rect": {
+          "x": -150,
+          "y": 0,
+          "width": 150,
+          "height": 36
+        },
+        "physical_rect": {
+          "x": -188,
+          "y": 0,
+          "width": 188,
+          "height": 45
+        },
+        "rotated_physical_rect": {
+          "x": -1095,
+          "y": 0,
+          "width": 45,
+          "height": 188
+        }
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "screenshot": "evidence/GEOMETRY-ROTATE-CLAMP-005.png",
+        "note": "Advisory pointer only. These rows are deterministic pure-geometry proofs, NOT live Windows DPI/rotation verification; no pixel gate."
+      }
     }
   ]
 }

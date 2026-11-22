@@ -102,6 +102,11 @@ pub struct RowFixture {
     pub settings: SettingsFixture,
     pub monitor: MonitorFixture,
     pub dpi_scale: f64,
+    /// Issue #27: deterministic rotated-monitor input. Defaults to 0 so all
+    /// 126 earlier rows keep their exact verdicts. This is a PURE geometry
+    /// proof, not a live Windows display-rotation observation.
+    #[serde(default)]
+    pub rotation_deg: i32,
     /// Deterministic interaction sequence applied before evaluation. Empty
     /// for the original Pill clock rows, so their verdict is unchanged.
     #[serde(default)]
@@ -213,6 +218,11 @@ pub struct RowExpected {
     pub egui: String,
     pub logical_rect: RectFixture,
     pub physical_rect: RectFixture,
+    /// Issue #27: exact physical rect after the pure rotated-monitor
+    /// calculation. Optional so all 126 earlier rows are unchanged. It is a
+    /// deterministic geometry proof, never live OS DPI/rotation verification.
+    #[serde(default)]
+    pub rotated_physical_rect: Option<RectFixture>,
     // ---- Optional issue #13 assertions (v1 schema stays compatible) ----
     #[serde(default)]
     pub active_tab: Option<String>,
@@ -935,6 +945,23 @@ pub fn evaluate_row(row: &GoldenRow) -> RowResult {
             "physical_rect: expected {:?}, got {:?}",
             row.expected.physical_rect, physical
         ));
+    }
+
+    // Issue #27: pure rotated-monitor geometry. No Win32 call is involved;
+    // this asserts exact arithmetic only and never claims a live OS state.
+    if let Some(expected) = &row.expected.rotated_physical_rect {
+        let rotated = RectFixture::from(crate::geometry::rotated_physical_rect(
+            snapshot.logical_rect,
+            monitor,
+            row.fixture.dpi_scale,
+            row.fixture.rotation_deg,
+        ));
+        if &rotated != expected {
+            failures.push(format!(
+                "rotated_physical_rect: expected {:?}, got {:?} (dpi={} rotation={})",
+                expected, rotated, row.fixture.dpi_scale, row.fixture.rotation_deg
+            ));
+        }
     }
 
     // ---- Optional issue #13 assertions ----

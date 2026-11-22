@@ -18,6 +18,7 @@ mod app_state;
 mod capture;
 mod clock;
 mod controls;
+mod diagnose;
 mod extras;
 mod expanded_ui;
 mod geometry;
@@ -43,7 +44,7 @@ use std::env;
 use windows::core::Result;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-    DispatchMessageW, GetMessageW, MSG, SetTimer, TranslateMessage, WM_TIMER,
+    DestroyWindow, DispatchMessageW, GetMessageW, MSG, SetTimer, TranslateMessage, WM_TIMER,
 };
 
 const DETERMINISTIC_MONITOR: MonitorRect = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
@@ -1511,6 +1512,63 @@ fn self_test_stubs(failures: &mut i32) {
     println!("[stub] walk complete: 2 deterministic stubs; no fabricated contacts, calls, decks, notices or speaker tests.");
 }
 
+/// Issue #27: deterministic DPI/rotation geometry proofs. Calls only the
+/// pure `geometry` module. No Win32 DPI or display-rotation query is made and
+/// no live OS state is claimed. Kept in a helper so `self_test` stays shallow.
+fn self_test_dpi_rotation(failures: &mut i32) {
+    use geometry::{logical_to_physical, rotated_physical_rect, LogicalRect, PhysicalRect};
+
+    println!("------------------------------------------------------------");
+    println!("[self-test] DPI/rotation: deterministic geometry proofs, NOT live Windows verification");
+    let monitor = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
+    let rect = LogicalRect { x: 885, y: 4, width: 150, height: 36 };
+
+    let dpi_cases: [(f64, PhysicalRect); 2] = [
+        (1.25, PhysicalRect { x: 1106, y: 5, width: 188, height: 45 }),
+        (1.5, PhysicalRect { x: 1328, y: 6, width: 225, height: 54 }),
+    ];
+    for (dpi, expected) in dpi_cases {
+        let got = logical_to_physical(rect, dpi);
+        if got != expected {
+            eprintln!("[geometry] dpi={dpi}: expected {expected:?}, got {got:?}");
+            *failures += 1;
+        } else {
+            println!("[geometry] dpi={dpi}: exact logical->physical {got:?}");
+        }
+    }
+
+    let rotation_cases: [(i32, PhysicalRect); 3] = [
+        (0, PhysicalRect { x: 885, y: 4, width: 150, height: 36 }),
+        (90, PhysicalRect { x: 885, y: 4, width: 36, height: 150 }),
+        (270, PhysicalRect { x: 885, y: 4, width: 36, height: 150 }),
+    ];
+    for (degrees, expected) in rotation_cases {
+        let got = rotated_physical_rect(rect, monitor, 1.0, degrees);
+        if got != expected {
+            eprintln!("[geometry] rotation={degrees}: expected {expected:?}, got {got:?}");
+            *failures += 1;
+        } else {
+            println!("[geometry] rotation={degrees}: exact physical rect {got:?}");
+        }
+    }
+
+    // Secondary monitor with a negative origin and an off-screen drag offset:
+    // prove the rotated physical clamp uses the swapped monitor extent.
+    let secondary = MonitorRect { x: -1920, y: 0, width: 1920, height: 1080 };
+    let clamped_logical = geometry::pill_bounds(
+        &GeometrySettings { offset_x: 10_000, offset_y: -10_000, ..GeometrySettings::default() },
+        secondary,
+    );
+    let clamped = rotated_physical_rect(clamped_logical, secondary, 1.25, 90);
+    let expected = PhysicalRect { x: -1095, y: 0, width: 45, height: 188 };
+    if clamped != expected {
+        eprintln!("[geometry] rotated clamp: expected {expected:?}, got {clamped:?}");
+        *failures += 1;
+    } else {
+        println!("[geometry] rotated monitor clamp: exact {clamped:?} (logical {clamped_logical:?})");
+    }
+}
+
 fn self_test(frames: u32) -> i32 {
     print_shader_hashes();
     if env!("AEOLIA_SHADER_STATUS") != "COMPILED" {
@@ -2154,12 +2212,14 @@ fn self_test(frames: u32) -> i32 {
     self_test_controls(&mut failures);
     self_test_extras(&mut failures);
     self_test_stubs(&mut failures);
+    self_test_dpi_rotation(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
         println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 12 capture steps + 9 Controls steps + 14 Extras steps + 2 honest stubs + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
+        println!("[PASS] DPI/rotation: exact 125%/150% and rotated-monitor geometry proofs (deterministic, not live OS verification).");
         println!("[PASS] Each Settings page: exact default strings, real intent change, persist/reload, post-change fingerprint.");
         println!("[PASS] Pill content: battery, modes, bar order, greeting, media marquee, mic/cam, meeting + chat grace.");
         println!("[PASS] Notifications: FIFO 4.2 s banner, BANNER_EXTRA widening, mini wake/return, service bar, toast parse, hint/dismissal, notice panel; notices never held in a meeting.");
@@ -2339,6 +2399,15 @@ fn arg_value(args: &[String], flag: &str) -> Option<String> {
         .cloned()
 }
 
+/// Release a temporary window created by a bounded CLI probe. The window
+/// proc posts WM_QUIT on destroy; no message loop is running in these paths,
+/// so the queued quit message is simply discarded with the thread.
+fn destroy_probe_window(hwnd: HWND) {
+    unsafe {
+        let _ = DestroyWindow(hwnd);
+    }
+}
+
 /// Emit a report in the requested machine-readable / human form. Returns false
 /// if a requested file could not be written. With `--json`, stdout is kept
 /// pure JSON: status chatter goes to stderr instead.
@@ -2397,16 +2466,155 @@ fn matrix_probe(args: &[String]) -> i32 {
     if !emitted || !report.ok { 1 } else { 0 }
 }
 
+/// Bounded advisory screenshot path (issue #27). Creates the real island
+/// window and D3D11 device, renders N real frames, copies the composed back
+/// buffer through a CPU-readable staging texture and writes a real PNG with
+/// the existing encoder in `capture.rs`.
+///
+/// ADVISORY EVIDENCE ONLY: no pixel gate, no Golden Matrix assertion, no
+/// parity claim. A mapping/content failure exits nonzero and writes no file.
+/// The window is created hidden so the command never flashes UI; the D3D11
+/// frame is real regardless of window visibility.
+fn run_screenshot(args: &[String]) -> i32 {
+    let path = match arg_value(args, "--screenshot") {
+        Some(value) if !value.trim().is_empty() => std::path::PathBuf::from(value),
+        _ => {
+            eprintln!("[screenshot] usage: --screenshot <path> [--frames N]");
+            return 64;
+        }
+    };
+    let frames = args
+        .iter()
+        .position(|a| a == "--frames")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|value| value.parse::<u32>().ok())
+        .filter(|n| *n >= 1 && *n <= 16)
+        .unwrap_or(1);
+
+    shell::set_dpi_awareness();
+    let settings = GeometrySettings::default();
+    let rect = geometry::logical_to_physical(
+        geometry::pill_bounds(&settings, DETERMINISTIC_MONITOR),
+        1.0,
+    );
+    let hwnd = match shell::create_window(rect.width, rect.height, false) {
+        Ok(h) => h,
+        Err(e) => {
+            eprintln!("[screenshot] island window creation failed: {e}");
+            return 2;
+        }
+    };
+    if let Err(e) = shell::apply_mode_style(hwnd, IslandMode::Pill)
+        .and_then(|_| shell::apply_physical_bounds(hwnd, rect))
+    {
+        eprintln!("[screenshot] island style/bounds failed: {e}");
+        destroy_probe_window(hwnd);
+        return 2;
+    }
+    let (mut host, report) = match RenderHost::new(hwnd, rect, egui::Context::default(), false) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("[screenshot] render host creation failed: {e}");
+            destroy_probe_window(hwnd);
+            return 3;
+        }
+    };
+    println!(
+        "[screenshot] ADVISORY ONLY | driver={} feature_level={:#x} frames={} size={}x{}",
+        report.driver, report.feature_level, frames, rect.width, rect.height
+    );
+
+    let mut state = AppState::default();
+    state.monitor = DETERMINISTIC_MONITOR;
+    state.dpi_scale = 1.0;
+    shell::set_mode(state.mode);
+    for index in 0..frames {
+        state.frame = index;
+        state.advance();
+        // Capture on the final frame only; the readback happens before
+        // Present, while the swap-chain contents are still defined.
+        if index + 1 == frames {
+            host.request_back_buffer_capture();
+        }
+        if let Err(e) = render_and_apply(hwnd, &mut host, &mut state) {
+            eprintln!("[screenshot] real frame {} failed: {e}", index + 1);
+            destroy_probe_window(hwnd);
+            return 4;
+        }
+    }
+
+    let captured = match host.take_back_buffer_capture() {
+        Some(Ok(c)) => c,
+        Some(Err(e)) => {
+            eprintln!("[screenshot] advisory D3D11 readback failed: {e}; no PNG written");
+            destroy_probe_window(hwnd);
+            return 5;
+        }
+        None => {
+            eprintln!("[screenshot] no frame was rendered; no PNG written");
+            destroy_probe_window(hwnd);
+            return 5;
+        }
+    };
+    destroy_probe_window(hwnd);
+
+    match capture::write_png_rgba(&path, &captured.rgba, captured.width, captured.height) {
+        Ok(written) => match capture::inspect_png(std::path::Path::new(&written)) {
+            Ok((width, height)) => {
+                let bytes = std::fs::read(&written).unwrap_or_default();
+                println!(
+                    "[screenshot] real D3D11 back-buffer PNG (advisory, not a pixel gate) | path={} size={}x{} bytes={} fnv1a64={} source={}",
+                    written, width, height, bytes.len(), capture::sample_hash(&bytes), captured.source
+                );
+                0
+            }
+            Err(e) => {
+                eprintln!("[screenshot] written file failed PNG inspection: {e}");
+                6
+            }
+        },
+        Err(e) => {
+            eprintln!("[screenshot] PNG write failed: {e}; no PNG written");
+            6
+        }
+    }
+}
+
+/// Bounded OS adapter diagnostics (issue #27). Reports only what was really
+/// observed; unsupported/unavailable states stay honest. Never a gate.
+fn run_diagnose(args: &[String]) -> i32 {
+    let report = diagnose::probe_all();
+    if args.iter().any(|a| a == "--json") {
+        println!("{}", diagnose::to_json(&report));
+    } else {
+        println!("{}", diagnose::render_human(&report));
+        println!("[diagnose] bounded probes only: media keys were NOT sent, DDC/CI was read-only, Clean RAM trimmed only this process, and the hotkey was immediately unregistered.");
+        println!("[diagnose] advisory diagnostics only: this report never feeds the Golden Matrix, a pixel gate or a support claim about an unobserved state.");
+    }
+    0
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
-    let matrix_mode = args.iter().any(|a| {
-        matches!(a.as_str(), "--matrix" | "--json" | "--json-out" | "--fixture")
-    });
-    // Keep stdout clean for machine-readable consumers.
-    if !matrix_mode {
+    let diagnose_mode = args.iter().any(|a| a == "--diagnose-os");
+    let screenshot_mode = args.iter().any(|a| a == "--screenshot");
+    // `--json` alone still means matrix for backward compatibility, but it
+    // must not steal the new bounded CLI paths.
+    let matrix_mode = !diagnose_mode
+        && !screenshot_mode
+        && args.iter().any(|a| {
+            matches!(a.as_str(), "--matrix" | "--json" | "--json-out" | "--fixture")
+        });
+    // Keep stdout clean for machine-readable consumers. Bounded CLI paths
+    // print their own concise, labelled lines instead of the launch banner.
+    if !matrix_mode && !diagnose_mode && !screenshot_mode {
         print_banner();
     }
-    let code = if matrix_mode {
+    let code = if diagnose_mode {
+        run_diagnose(&args)
+    } else if screenshot_mode {
+        run_screenshot(&args)
+    } else if matrix_mode {
         matrix_probe(&args)
     } else {
         let self_test_flag = args.iter().any(|a| a == "--self-test");

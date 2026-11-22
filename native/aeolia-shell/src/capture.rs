@@ -939,6 +939,29 @@ fn write_png_atomic(
     Ok(path.to_string_lossy().into_owned())
 }
 
+/// Write raw RGBA to an explicit PNG path with the same signature-checked
+/// encoder as the fixture capture path. Used by `--screenshot` for ADVISORY
+/// evidence only (issue #27): never a pixel gate, never a Golden Matrix row.
+/// The atomic `.part` + rename keeps a failed run from leaving a half-written
+/// file that could be mistaken for a real capture.
+pub fn write_png_rgba(
+    path: &std::path::Path,
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+) -> Result<String, String> {
+    let dir = path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| std::path::Path::new("."));
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| format!("PNG path has no file name: {}", path.display()))?
+        .to_string_lossy()
+        .into_owned();
+    write_png_atomic(dir, &file_name, rgba, width as i32, height as i32)
+}
+
 // ---------------------------------------------------------------------------
 // Windows GDI adapters (real capture, honest failure)
 // ---------------------------------------------------------------------------

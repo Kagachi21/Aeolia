@@ -294,6 +294,45 @@ pub fn clamp_physical(x: i32, y: i32, size: (u32, u32), monitor: (i32, i32, i32,
     (x.clamp(mx, max_x.max(mx)), y.clamp(my, max_y.max(my)))
 }
 
+/// Deterministic geometry proof for a rotated monitor (issue #27).
+///
+/// This is PURE arithmetic. It never queries Windows for DPI or display
+/// rotation. At 90/270 degrees the physical extents of both the monitor and
+/// the island swap while signed origins are preserved; the result is then
+/// clamped to the rotated physical monitor. A Golden Matrix row or self-test
+/// step using this function proves the arithmetic only — it is NOT live
+/// Windows DPI/rotation verification.
+pub fn rotated_physical_rect(
+    rect: LogicalRect,
+    monitor: MonitorRect,
+    dpi_scale: f64,
+    rotation_deg: i32,
+) -> PhysicalRect {
+    let mut out = logical_to_physical(rect, dpi_scale);
+    let scale = if dpi_scale.is_finite() && dpi_scale > 0.0 {
+        dpi_scale
+    } else {
+        1.0
+    };
+    let mut monitor_w = (monitor.width.max(0) as f64 * scale).round().max(1.0) as u32;
+    let mut monitor_h = (monitor.height.max(0) as f64 * scale).round().max(1.0) as u32;
+    if rotation_deg.rem_euclid(180) == 90 {
+        std::mem::swap(&mut out.width, &mut out.height);
+        std::mem::swap(&mut monitor_w, &mut monitor_h);
+    }
+    let monitor_x = (monitor.x as f64 * scale).round() as i32;
+    let monitor_y = (monitor.y as f64 * scale).round() as i32;
+    let (x, y) = clamp_physical(
+        out.x,
+        out.y,
+        (out.width, out.height),
+        (monitor_x, monitor_y, monitor_w as i32, monitor_h as i32),
+    );
+    out.x = x;
+    out.y = y;
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,5 +470,57 @@ mod tests {
         );
         assert_eq!(clamped.x, monitor.x + monitor.width - clamped.width as i32);
         assert_eq!(clamped.y, monitor.y);
+    }
+
+    // Issue #27: deterministic DPI/rotation proofs. These assert pure
+    // arithmetic against exact logical/physical rectangles. They do NOT
+    // claim that Windows reported these DPI or rotation values.
+
+    #[test]
+    fn dpi_125_and_150_convert_the_pill_exactly() {
+        let rect = LogicalRect { x: 885, y: 4, width: 150, height: 36 };
+        assert_eq!(
+            logical_to_physical(rect, 1.25),
+            PhysicalRect { x: 1106, y: 5, width: 188, height: 45 }
+        );
+        assert_eq!(
+            logical_to_physical(rect, 1.5),
+            PhysicalRect { x: 1328, y: 6, width: 225, height: 54 }
+        );
+    }
+
+    #[test]
+    fn rotated_geometry_swaps_extents_only_at_90_and_270() {
+        let rect = LogicalRect { x: 885, y: 4, width: 150, height: 36 };
+        let monitor = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
+        assert_eq!(
+            rotated_physical_rect(rect, monitor, 1.0, 0),
+            PhysicalRect { x: 885, y: 4, width: 150, height: 36 }
+        );
+        assert_eq!(
+            rotated_physical_rect(rect, monitor, 1.0, 90),
+            PhysicalRect { x: 885, y: 4, width: 36, height: 150 }
+        );
+        assert_eq!(
+            rotated_physical_rect(rect, monitor, 1.0, 180),
+            PhysicalRect { x: 885, y: 4, width: 150, height: 36 }
+        );
+        assert_eq!(
+            rotated_physical_rect(rect, monitor, 1.0, 270),
+            PhysicalRect { x: 885, y: 4, width: 36, height: 150 }
+        );
+    }
+
+    #[test]
+    fn rotated_geometry_clamps_to_the_rotated_physical_monitor() {
+        // A 1920x1080 DIP monitor at 125% rotated 90 degrees has physical
+        // extents 1350x2400. Force the pill past the right edge to prove the
+        // clamp uses the swapped extent, not the unrotated width.
+        let monitor = MonitorRect { x: 0, y: 0, width: 1920, height: 1080 };
+        let rect = LogicalRect { x: 1500, y: 4, width: 150, height: 36 };
+        let got = rotated_physical_rect(rect, monitor, 1.25, 90);
+        assert_eq!((got.width, got.height), (45, 188));
+        assert_eq!(got.x, 1350 - 45); // 1305, not 2400 - 45
+        assert_eq!(got.y, 5);
     }
 }
