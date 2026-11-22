@@ -1,3 +1,4 @@
+#![windows_subsystem = "windows"]
 //! Native shell and island (issues #11/#12/#13).
 //!
 //!   cargo run -- --self-test [--frames N]   # deterministic transition self-test

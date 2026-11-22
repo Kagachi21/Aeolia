@@ -24,19 +24,21 @@ coexist so they can be compared directly.
 
 | Marker | Value |
 | --- | --- |
-| Source revision | `d395ca39fd7bfaf9b794c90f30268325ebbb2e0f` (`d395ca39fd7b`) |
-| Installer | `AeoliaNative-d395ca39fd7b.exe` |
-| Installer SHA-256 | `1752ba8f3976c77a82213279e243b422d69253d8e49fe189a1f1e050c0650c4c` |
-| Installer size / UTC | `2485521` bytes / `2026-11-22T00:32:07Z` |
-| Binary (embedded) | `AeoliaNative.exe` — SHA-256 `8850e9ab70cda6a207af25b10fcc9365f48b8a8eef46a67e82770e292e081dbd`, `8272384` bytes |
-| Embedded `VALIDATION.json` SHA-256 | `f715eba50801ad0e874766524797b58d641b98206df2b0f0316467c4c2dc1972` |
+| Source revision | `469d5d30c96820b1d34978709a2356980db40050` (`469d5d3`) |
+| Installer | `AeoliaNative-469d5d3.exe` |
+| Installer SHA-256 | `6e5b8e3411b59c6c0228371230c550ae192e371bcf8fed279152e08e514ff4da` |
+| Installer size / UTC | `2484934` bytes / `2026-11-22T01:11:47Z` |
+| Binary (embedded) | `AeoliaNative.exe` — SHA-256 `98789a2b05f17121dafbaeaeb2d2778cec0ab5805310753e9cb88bf033ec8d6c`, `8272384` bytes; PE subsystem `2` (GUI, no CMD window) |
+| Embedded `VALIDATION.json` SHA-256 | `6b5875a0d4ff730c9122e3479eb55980a606827b0271e9729db3748b11110e6d` |
 | Golden Matrix report SHA-256 | `228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164` (`native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md`) |
 | Toolchain | `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `cargo 1.100.0 (3acc79c0c 2026-11-05)`, `RUSTFLAGS="-C link-arg=/DEBUG:NONE"`, NSIS `v3.04` |
 
-Authoritative machine-readable evidence: `build-record-d395ca39fd7b.json`
+Authoritative machine-readable evidence: `build-record-469d5d3.json`
 (all markers) and `LATEST.json` (active pointer). The same markers are embedded
-in the installer as `VALIDATION.json`. See `gate-evidence-2026-11-22.md` for
-the exact commands and verdicts.
+in the installer as `VALIDATION.json`. See `gate-evidence-2026-11-22.md` and
+`docs/native-glass-gui-launch-fix-2026-11-22.md` for the exact commands and
+verdicts. The previous installer evidence is archived in
+`archive/d395ca39fd7b/`.
 
 ## Manual install / update (no MSIX or Store identity needed)
 
@@ -45,23 +47,23 @@ the exact commands and verdicts.
 PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AeoliaNative-d395ca39fd7b.exe
+Get-FileHash -Algorithm SHA256 .\AeoliaNative-469d5d3.exe
 ```
 
 Git Bash:
 
 ```bash
-sha256sum AeoliaNative-d395ca39fd7b.exe
+sha256sum AeoliaNative-469d5d3.exe
 ```
 
-The result must equal the `installer.sha256` in `build-record-d395ca39fd7b.json`
+The result must equal the `installer.sha256` in `build-record-469d5d3.json`
 (and `installer_sha256` in `LATEST.json`). If it differs, **do not run the
 installer** — treat it as a tampered or stale artifact. Optionally confirm the
 payload without installing:
 
 ```powershell
-& "C:\Program Files\7-Zip\7z.exe" l .\AeoliaNative-d395ca39fd7b.exe VALIDATION.json
-& "C:\Program Files\7-Zip\7z.exe" e -so .\AeoliaNative-d395ca39fd7b.exe VALIDATION.json
+& "C:\Program Files\7-Zip\7z.exe" l .\AeoliaNative-469d5d3.exe VALIDATION.json
+& "C:\Program Files\7-Zip\7z.exe" e -so .\AeoliaNative-469d5d3.exe VALIDATION.json
 ```
 
 The extracted `VALIDATION.json` must hash to the value in the table above

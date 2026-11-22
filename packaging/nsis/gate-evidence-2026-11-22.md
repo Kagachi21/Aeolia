@@ -129,3 +129,25 @@ its exact size/timestamp/SHA-256 and source/binary markers are recorded in
 gate is proven to block contradictory evidence, and the manual side-by-side
 update path is documented in `README.md`. No installer execution, no deploy, no
 MSIX/Store identity, no changes to shader/source/runtime architecture.
+
+## 7. Revalidation after GUI-subsystem fix (2026-11-22)
+
+Sections 1–6 describe the original `d395ca3` installer. After the launch fix,
+the validated source target moved to
+`469d5d30c96820b1d34978709a2356980db40050` with native tree
+`d8a2f8cf5b7eb42293edbee76848ea5c39dfc06f`; shader tree and Golden Matrix
+report hash are unchanged. Previous installer evidence was archived under
+`archive/d395ca39fd7b/` rather than overwritten.
+
+| Marker | Value |
+| --- | --- |
+| Release binary | SHA-256 `98789a2b05f17121dafbaeaeb2d2778cec0ab5805310753e9cb88bf033ec8d6c`, `8272384` bytes, PE subsystem `2` (GUI) |
+| Installer | `AeoliaNative-469d5d3.exe`, SHA-256 `6e5b8e3411b59c6c0228371230c550ae192e371bcf8fed279152e08e514ff4da`, `2484934` bytes |
+| Embedded `VALIDATION.json` | SHA-256 `6b5875a0d4ff730c9122e3479eb55980a606827b0271e9729db3748b11110e6d` |
+| Build record | `build-record-469d5d3.json`; `LATEST.json` points to it |
+| Gate | `build-installer.ps1 -Verify` exit 0; phases A/B PASS; embedded binary also PE subsystem `2` |
+
+All four native gates were re-run at the fixed revision and remained green:
+`cargo build`, `cargo test` (133 passed), `cargo run -- --matrix` (126/126), and
+`cargo run -- --self-test`. The installer was again **not executed** and no
+deploy was performed. See `docs/native-glass-gui-launch-fix-2026-11-22.md`.
