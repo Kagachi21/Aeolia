@@ -24,21 +24,21 @@ coexist so they can be compared directly.
 
 | Marker | Value |
 | --- | --- |
-| Source revision | `469d5d30c96820b1d34978709a2356980db40050` (`469d5d3`) |
-| Installer | `AeoliaNative-469d5d3.exe` |
-| Installer SHA-256 | `6e5b8e3411b59c6c0228371230c550ae192e371bcf8fed279152e08e514ff4da` |
-| Installer size / UTC | `2484934` bytes / `2026-11-22T01:11:47Z` |
-| Binary (embedded) | `AeoliaNative.exe` — SHA-256 `98789a2b05f17121dafbaeaeb2d2778cec0ab5805310753e9cb88bf033ec8d6c`, `8272384` bytes; PE subsystem `2` (GUI, no CMD window) |
-| Embedded `VALIDATION.json` SHA-256 | `6b5875a0d4ff730c9122e3479eb55980a606827b0271e9729db3748b11110e6d` |
+| Source revision | `aefa2a28b365d4df8d67b12dee4893d3d23b3f26` (`aefa2a2`) |
+| Installer | `AeoliaNative-aefa2a2.exe` |
+| Installer SHA-256 | `2e99609945bc2ea1e5dd2df5d5e3f04eeff8bdff2a0b604513d95fc12abe59a0` |
+| Installer size / UTC | `2496096` bytes / `2026-11-22T08:40:15Z` |
+| Binary (embedded) | `AeoliaNative.exe` — SHA-256 `2e2a50ec68603bda48ce6f9a8f1b3e4e22993cbc015840e2d8668cd3eecae008`, `8337408` bytes; PE subsystem `2` (GUI, no CMD window) |
+| Embedded `VALIDATION.json` SHA-256 | `f85d87855dd3fc7d84de35bd798b0c1aef670feec48bd905e5f616da29f64a88` |
 | Golden Matrix report SHA-256 | `228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164` (`native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md`) |
 | Toolchain | `rustc 1.100.0 (0ef1bc386 2026-11-09)`, `cargo 1.100.0 (3acc79c0c 2026-11-05)`, `RUSTFLAGS="-C link-arg=/DEBUG:NONE"`, NSIS `v3.04` |
 
-Authoritative machine-readable evidence: `build-record-469d5d3.json`
+Authoritative machine-readable evidence: `build-record-aefa2a2.json`
 (all markers) and `LATEST.json` (active pointer). The same markers are embedded
 in the installer as `VALIDATION.json`. See `gate-evidence-2026-11-22.md` and
 `docs/native-glass-gui-launch-fix-2026-11-22.md` for the exact commands and
-verdicts. The previous installer evidence is archived in
-`archive/d395ca39fd7b/`.
+verdicts. Superseded installer evidence is archived, not deleted, in
+`archive/d395ca39fd7b/` and `archive/469d5d3/`.
 
 ## Manual install / update (no MSIX or Store identity needed)
 
@@ -47,23 +47,23 @@ verdicts. The previous installer evidence is archived in
 PowerShell:
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\AeoliaNative-469d5d3.exe
+Get-FileHash -Algorithm SHA256 .\AeoliaNative-aefa2a2.exe
 ```
 
 Git Bash:
 
 ```bash
-sha256sum AeoliaNative-469d5d3.exe
+sha256sum AeoliaNative-aefa2a2.exe
 ```
 
-The result must equal the `installer.sha256` in `build-record-469d5d3.json`
+The result must equal the `installer.sha256` in `build-record-aefa2a2.json`
 (and `installer_sha256` in `LATEST.json`). If it differs, **do not run the
 installer** — treat it as a tampered or stale artifact. Optionally confirm the
 payload without installing:
 
 ```powershell
-& "C:\Program Files\7-Zip\7z.exe" l .\AeoliaNative-469d5d3.exe VALIDATION.json
-& "C:\Program Files\7-Zip\7z.exe" e -so .\AeoliaNative-469d5d3.exe VALIDATION.json
+& "C:\Program Files\7-Zip\7z.exe" l .\AeoliaNative-aefa2a2.exe VALIDATION.json
+& "C:\Program Files\7-Zip\7z.exe" e -so .\AeoliaNative-aefa2a2.exe VALIDATION.json
 ```
 
 The extracted `VALIDATION.json` must hash to the value in the table above
@@ -113,13 +113,16 @@ The build uses `RUSTFLAGS="-C link-arg=/DEBUG:NONE"` and an isolated
 config is changed and no shader source is edited.
 
 `VALIDATED_SOURCE.json` pins the validated native source target (revision
-`d395ca39fd7bfaf9b794c90f30268325ebbb2e0f`, native tree
-`42296028ca20bbfa014f687ed47d0a2da3378c3f`, shader tree and matrix-report
-hash). The gate compares evidence to **this pin, not to packaging HEAD** — a
-packaging-only commit (such as the one that adds the installer) never makes a
-correctly built installer look stale. It separately fails with
-`VALIDATED SOURCE DRIFT` if the current `HEAD:native/aeolia-shell` or
-`HEAD:shaders` tree no longer matches the pin.
+`aefa2a28b365d4df8d67b12dee4893d3d23b3f26`, native tree
+`e9dbe8cacaee46fee90e05c22814c6fbce3b2a94`, shader tree
+`ae9fcefaa7ed4a5927b53bf95ccae07050d052cf`, matrix report SHA-256
+`228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164` — the
+byte hash of the checked-out report file, which has CRLF line endings under
+`core.autocrlf=true`, not of the LF git blob). The gate compares evidence to
+**this pin, not to packaging HEAD** — a packaging-only commit (such as the one
+that adds the installer) never makes a correctly built installer look stale.
+It separately fails with `VALIDATED SOURCE DRIFT` if the current
+`HEAD:native/aeolia-shell` or `HEAD:shaders` tree no longer matches the pin.
 
 Before building a **different** source revision, explicitly archive or remove
 the prior `LATEST.json`, every `build-record-*.json` and every

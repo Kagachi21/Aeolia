@@ -1,9 +1,9 @@
 {
     "schema":  "aeolia.nsis.latest.v1",
-    "source_revision":  "469d5d30c96820b1d34978709a2356980db40050",
-    "build_record":  "build-record-469d5d3.json",
-    "installer":  "AeoliaNative-469d5d3.exe",
-    "binary_sha256":  "98789a2b05f17121dafbaeaeb2d2778cec0ab5805310753e9cb88bf033ec8d6c",
-    "installer_sha256":  "6e5b8e3411b59c6c0228371230c550ae192e371bcf8fed279152e08e514ff4da",
-    "updated_utc":  "2026-11-22T01:11:47Z"
+    "source_revision":  "aefa2a28b365d4df8d67b12dee4893d3d23b3f26",
+    "build_record":  "build-record-aefa2a2.json",
+    "installer":  "AeoliaNative-aefa2a2.exe",
+    "binary_sha256":  "2e2a50ec68603bda48ce6f9a8f1b3e4e22993cbc015840e2d8668cd3eecae008",
+    "installer_sha256":  "2e99609945bc2ea1e5dd2df5d5e3f04eeff8bdff2a0b604513d95fc12abe59a0",
+    "updated_utc":  "2026-11-22T08:40:15Z"
 }

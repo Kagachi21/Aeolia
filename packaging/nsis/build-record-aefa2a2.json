@@ -1,0 +1,38 @@
+{
+    "schema":  "aeolia.nsis.build-record.v1",
+    "build_timestamp_utc":  "2026-11-22T08:39:39Z",
+    "source_revision":  "aefa2a28b365d4df8d67b12dee4893d3d23b3f26",
+    "source_revision_short":  "aefa2a2",
+    "matrix_report_sha256":  "228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164",
+    "matrix_report_path":  "native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md",
+    "binary":  {
+                   "file":  "AeoliaNative.exe",
+                   "sha256":  "2e2a50ec68603bda48ce6f9a8f1b3e4e22993cbc015840e2d8668cd3eecae008",
+                   "size_bytes":  8337408
+               },
+    "installer":  {
+                      "file":  "AeoliaNative-aefa2a2.exe",
+                      "sha256":  "2e99609945bc2ea1e5dd2df5d5e3f04eeff8bdff2a0b604513d95fc12abe59a0",
+                      "size_bytes":  2496096,
+                      "timestamp_utc":  "2026-11-22T08:40:15Z",
+                      "pe_mz":  true
+                  },
+    "embedded_validation_json":  {
+                                     "file":  "VALIDATION.json",
+                                     "sha256":  "f85d87855dd3fc7d84de35bd798b0c1aef670feec48bd905e5f616da29f64a88"
+                                 },
+    "nsis":  {
+                 "version":  "v3.04",
+                 "path":  "C:\\Users\\Lycaon\\AppData\\Local\\electron-builder\\cache\\nsis-3.0.4.1\\nsis-3.0.4.1-w8az6\\Bin\\makensis.exe"
+             },
+    "toolchain":  {
+                      "rustc":  "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+                      "cargo":  "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+                      "rustflags":  "-C link-arg=/DEBUG:NONE",
+                      "cargo_target_dir":  "C:\\Users\\Lycaon\\AppData\\Local\\Temp\\aeolia-ticket25-target",
+                      "nsis_version":  "v3.04",
+                      "nsis_path":  "C:\\Users\\Lycaon\\AppData\\Local\\electron-builder\\cache\\nsis-3.0.4.1\\nsis-3.0.4.1-w8az6\\Bin\\makensis.exe"
+                  },
+    "stale_artifact_gate":  "pass",
+    "deployed_to_active_app":  false
+}

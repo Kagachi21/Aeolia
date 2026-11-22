@@ -151,3 +151,98 @@ All four native gates were re-run at the fixed revision and remained green:
 `cargo build`, `cargo test` (133 passed), `cargo run -- --matrix` (126/126), and
 `cargo run -- --self-test`. The installer was again **not executed** and no
 deploy was performed. See `docs/native-glass-gui-launch-fix-2026-11-22.md`.
+
+## 8. Re-pin and rebuild after native source change (aefa2a2, 2026-11-22)
+
+Commit `aefa2a28b365d4df8d67b12dee4893d3d23b3f26` changed
+`native/aeolia-shell` (advisory D3D11 screenshot, deterministic DPI/rotation
+matrix and honest OS diagnostics), so the `469d5d3` pin was stale. Work was
+done in the main worktree `D:/Project/Aeolia/dynamic-island` on branch
+`integration/native-glass` at that commit. Unrelated uncommitted QA/generated
+files were left untouched and unstaged.
+
+Before changing the pin, all prior `469d5d3` evidence was archived under
+`packaging/nsis/archive/469d5d3/` (`LATEST.json`,
+`build-record-469d5d3.json`, `AeoliaNative-469d5d3.exe` and a copy of this
+evidence file). Nothing was deleted.
+
+### 8.1 Pinned validated source
+
+| Pinned field | Value |
+| --- | --- |
+| `source_revision` | `aefa2a28b365d4df8d67b12dee4893d3d23b3f26` |
+| `source_revision_short` | `aefa2a2` |
+| `native_tree_path` / `native_tree_hash` | `native/aeolia-shell` / `e9dbe8cacaee46fee90e05c22814c6fbce3b2a94` |
+| `shader_tree_path` / `shader_tree_hash` | `shaders` / `ae9fcefaa7ed4a5927b53bf95ccae07050d052cf` (unchanged) |
+| `matrix_report_path` | `native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md` (unchanged commit) |
+| `matrix_report_sha256` | `228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164` |
+
+`matrix_report_sha256` is the byte hash of the checked-out report file that
+the build gate actually reads. With `core.autocrlf=true` this worktree file has
+CRLF line endings (138 CR bytes) and hashes to `228586a6…`; the committed git
+blob is LF-normalized and hashes to `b3d64900…`. The file is clean in git and
+unchanged between `469d5d3` and `aefa2a2`, so the report hash itself did not
+change. `VALIDATED_SOURCE.json` records this explicitly.
+
+### 8.2 Authoritative build
+
+```
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1
+```
+
+(with `D:/Project/Aeolia/dynamic-island/packaging/nsis` as the script
+directory; the build script resolves the repo root itself). Exit 0.
+
+The script reported: pin revision and native tree match
+`git rev-parse aefa2a2:native/aeolia-shell`, shader tree matches, report hash
+matches, phase A PASS (no prior records after archiving), `cargo build
+--release` finished with only pre-existing warnings, `build.rs` shader source
+gate passed with FXC compiling base + Candy DXBC, phase B PASS, NSIS `v3.04`
+compiled `AeoliaNative-aefa2a2.exe`. No shader source or repo build config was
+edited; generated HLSL/`SOURCE_HASHES.txt` EOL noise was not staged.
+
+| Marker | Value |
+| --- | --- |
+| Release binary | SHA-256 `2e2a50ec68603bda48ce6f9a8f1b3e4e22993cbc015840e2d8668cd3eecae008`, `8337408` bytes |
+| Installer | `AeoliaNative-aefa2a2.exe`, SHA-256 `2e99609945bc2ea1e5dd2df5d5e3f04eeff8bdff2a0b604513d95fc12abe59a0`, `2496096` bytes, `2026-11-22T08:40:15Z` |
+| Installer type | PE/MZ; 7-Zip `Type = Nsis`, `SubType = NSIS-3 Unicode` |
+| Embedded `VALIDATION.json` | SHA-256 `f85d87855dd3fc7d84de35bd798b0c1aef670feec48bd905e5f616da29f64a88`, `1275` bytes |
+| Build record / pointer | `build-record-aefa2a2.json`; `LATEST.json` points to that record and to the `aefa2a2` installer |
+
+### 8.3 Gate and payload verification
+
+```
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-installer.ps1 -SkipBuild -Verify
+```
+
+Exit code `0`. Output: pin/native tree/report OK, phase A PASS (1 record),
+binary hash `2e2a50ec…` / `8337408` bytes, phase B PASS, installer
+`AeoliaNative-aefa2a2.exe` size `2496096`, `pe_mz=True`, 7-Zip lists the
+embedded `VALIDATION.json`, and `[verify] PASS`.
+
+Independent payload inspection **without installing** (7-Zip extract to a temp
+directory outside the repo):
+
+| Check | Result |
+| --- | --- |
+| Embedded `AeoliaNative.exe` | `8337408` bytes; SHA-256 `2e2a50ec68603bda48ce6f9a8f1b3e4e22993cbc015840e2d8668cd3eecae008` (matches build record and staged release binary) |
+| Embedded PE header | `pe_sig=0x00004550`, `machine=0x8664`, `magic=0x20B` (PE32+), subsystem field at optional-header offset read as `2` (GUI, no CMD window) |
+| Embedded `VALIDATION.json` | `1275` bytes; SHA-256 `f85d87855dd3fc7d84de35bd798b0c1aef670feec48bd905e5f616da29f64a88` (matches build record); contents carry the `aefa2a2` revision, binary hash/size, report hash and toolchain |
+
+Tooling note: the Bash tool refused to invoke `powershell.exe` with the message
+`Command blocked for security: Invoking PowerShell from Bash bypasses PowerShell
+security checks; use the PowerShell tool instead`; the PowerShell tool was used
+for both build and verify. After the build's full success output, that tool also
+printed `命令被安全策略拦截，但 Sandbox 未返回具体资源，无法安全重试。请调整安全规则后重试。
+Do NOT retry this command or attempt equivalent alternatives.` No command was
+retried after that message; the build artifacts were independently checked and
+the `-SkipBuild -Verify` gate subsequently exited 0.
+
+### 8.4 Verdict
+
+**GREEN.** The re-pinned installer is backed by the validated `aefa2a2` native
+source, the stale evidence is archived rather than deleted, the authoritative
+build and `-SkipBuild -Verify` gate passed, and the embedded binary is GUI
+subsystem 2 with matching hashes. The installer was **not executed**, no
+installer run or deployment to the active app was performed, and the parallel,
+side-by-side/no-MSIX/no-registry design is unchanged.

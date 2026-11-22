@@ -1,12 +1,12 @@
 {
   "schema": "aeolia.nsis.validated-source.v1",
-  "source_revision": "469d5d30c96820b1d34978709a2356980db40050",
-  "source_revision_short": "469d5d3",
+  "source_revision": "aefa2a28b365d4df8d67b12dee4893d3d23b3f26",
+  "source_revision_short": "aefa2a2",
   "native_tree_path": "native/aeolia-shell",
-  "native_tree_hash": "d8a2f8cf5b7eb42293edbee76848ea5c39dfc06f",
+  "native_tree_hash": "e9dbe8cacaee46fee90e05c22814c6fbce3b2a94",
   "shader_tree_path": "shaders",
   "shader_tree_hash": "ae9fcefaa7ed4a5927b53bf95ccae07050d052cf",
   "matrix_report_path": "native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md",
   "matrix_report_sha256": "228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164",
-  "note": "Pinned validated native source target for NSIS packaging. This is NOT the packaging commit HEAD: packaging-only commits must not invalidate an installer built from this validated native source. Update this file explicitly when a new native source revision is validated, after archiving stale artifacts."
+  "note": "Pinned validated native source target for NSIS packaging. This is NOT the packaging commit HEAD: packaging-only commits must not invalidate an installer built from this validated native source. Update this file explicitly when a new native source revision is validated, after archiving stale artifacts. The matrix_report_sha256 is the byte hash of the checked-out report file read by the build gate (core.autocrlf=true yields CRLF in the worktree; the git blob is LF), not the normalized blob hash. The prior 469d5d3 evidence was archived under archive/469d5d3/ before this re-pin."
 }
