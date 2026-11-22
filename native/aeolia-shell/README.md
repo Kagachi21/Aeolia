@@ -86,10 +86,11 @@ CI/QA should use `--self-test`.
    generates DXBC-loadable HLSL as committed artifacts in `generated/`, and
    compiles base + Candy variants with `fxc`. Sources are never edited.
 11. **Golden Matrix seam (`aeolia.golden-matrix.v1`).** `fixtures/golden_matrix_pill.json`
-    holds 122 rows: the original 107 rows (Pill clock, issue-#13 panels,
+    holds 126 rows: the original 107 rows (Pill clock, issue-#13 panels,
     Settings, Pill content, notifications, media, utility, capture and
-    Controls) plus 15 issue-#22 external-extras rows (14 source/state rows and
-    one Today integration row).
+    Controls), 15 issue-#22 external-extras rows (14 source/state rows and one
+    Today integration row), one issue-#23 Calls stub row, and three issue-#24
+    capture adapter-failure rows (no window, blank window, no screen).
     `src/golden.rs` recomputes them with the same pure modules; `--matrix` emits
     a machine-readable verdict and `cargo test` proves the probe fails on a
     wrong string, wrong state, wrong geometry, wrong Pill content value or
