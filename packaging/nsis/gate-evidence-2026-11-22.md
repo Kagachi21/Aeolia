@@ -83,21 +83,45 @@ proving the installer carries the validated build (`VALIDATION.json` contains
 source revision, short revision, binary hash/size, matrix-report hash, UTC
 build timestamp and toolchain).
 
-## 4. Gate verdicts
+## 4. Pinned validated-source target (self-reference fix)
+
+The first gate implementation used `git rev-parse HEAD` as the validated
+revision, which was self-referential: after the packaging commit advanced HEAD
+from `d395ca3` to `59c9810`, `-Verify` falsely reported the correct installer as
+stale. Fixed by pinning the target in `VALIDATED_SOURCE.json` (committed alongside
+the scripts):
+
+| Pinned field | Value |
+| --- | --- |
+| `source_revision` | `d395ca39fd7bfaf9b794c90f30268325ebbb2e0f` |
+| `native_tree_path` / `native_tree_hash` | `native/aeolia-shell` / `42296028ca20bbfa014f687ed47d0a2da3378c3f` |
+| `shader_tree_path` / `shader_tree_hash` | `shaders` / `ae9fcefaa7ed4a5927b53bf95ccae07050d052cf` |
+| `matrix_report_sha256` | `228586a66b012bab96d29b0b5f0a5673de09780a00a2eab4680206c141d49164` |
+
+`git rev-parse HEAD:native/aeolia-shell` is identical (`42296028…`) at
+`d395ca3` and at packaging HEAD `59c9810`, confirming the packaging commit is
+source-neutral. `-Verify` compares evidence to the pin, not to packaging HEAD,
+and separately fails with `VALIDATED SOURCE DRIFT` if the current native or
+shader tree no longer matches the pin. No installer rebuild was needed: only
+gate logic changed, the binary/installer bytes are unchanged.
+
+## 5. Gate verdicts
 
 | Check | Result |
 | --- | --- |
-| `build-installer.ps1 -SkipBuild` (full build) | exit 0; `[gate] phase A ... PASS`, `phase B ... PASS`, `stale_artifact_gate=pass` |
-| `build-installer.ps1 -SkipBuild -Verify` | exit 0; revision/report/binary/installer markers, size, PE header and embedded payload all PASS |
+| `build-installer.ps1 -SkipBuild -Verify` from committed tree (`HEAD=59c9810`) | exit 0; pinned revision `d395ca3`, native tree `42296028…` matches; phases A and B PASS; PE + embedded payload PASS |
 | Stale **revision** fixture (temp dir, fake sha + wrong matrix hash) | exit 1: `STALE ARTIFACT BLOCKER: ... revision 1111... does not match d395ca...; matrix report sha256 ... does not match ...` |
-| Wrong **binary hash** fixture (temp dir, revision/report correct, zeroed binary sha) | exit 1: `STALE ARTIFACT BLOCKER: ... binary sha256 0000... does not match freshly built 8850e9...` |
+| Wrong **matrix-report hash** fixture (revision/binary correct, zeroed report hash) | exit 1: `STALE ARTIFACT BLOCKER: ... matrix report sha256 0000... does not match 228586a6...` |
+| Wrong **binary hash** fixture (revision/report correct, zeroed binary sha) | exit 1: `STALE ARTIFACT BLOCKER: ... binary sha256 0000... does not match freshly built 8850e9...` |
+| Native **source drift** (`-CurrentNativeTreeHash 0000…`) | exit 1: `VALIDATED SOURCE DRIFT: current HEAD:native/aeolia-shell tree 0000... does not match pinned validated tree 42296028...` |
 
 The gate checks the `LATEST.json` pointer **and every** `build-record-*.json`,
 and compares each record's revision, matrix-report hash, binary hash and
-installer byte hash against the current validated state before writing
-anything. Stale evidence is therefore a release blocker, not an overwrite.
+installer byte hash against the pinned validated state before writing anything.
+Stale evidence is therefore a release blocker, not an overwrite; packaging-only
+commits are explicitly not.
 
-## 5. Verdict
+## 6. Verdict
 
 **GREEN.** A real NSIS installer was built from the validated source revision,
 its exact size/timestamp/SHA-256 and source/binary markers are recorded in

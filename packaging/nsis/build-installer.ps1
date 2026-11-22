@@ -12,6 +12,11 @@
   5. Verifies the installer is a PE, that recorded hashes/sizes match real
      bytes, and (best effort) lists the embedded VALIDATION.json with 7za.
 
+  The validated native source target is PINNED in VALIDATED_SOURCE.json, not
+  taken from packaging HEAD: a packaging-only commit must never make a correct
+  installer look stale. Native/shader source drift after validation is a hard
+  failure.
+
   Run via the PowerShell tool (or `powershell.exe -NoProfile -File ...`).
   This script never installs or runs the produced installer.
 #>
@@ -22,8 +27,10 @@ param(
     [string] $MakensisPath = '',
     [string] $SevenZipPath = '',
     [string] $TargetDir = '',
+    [string] $ValidatedSourcePath = '',
     [string] $SourceRevision = '',
     [string] $SourceRevisionShort = '',
+    [string] $CurrentNativeTreeHash = '',
     [switch] $Verify,
     [switch] $SkipBuild
 )
@@ -117,19 +124,72 @@ if (Test-Path $cargoBin) { $env:PATH = "$cargoBin;$env:PATH" }
 $gitExe = Find-GitExe
 if (-not $gitExe) { Fail 'git.exe not found; set GIT_EXE to its full path.' }
 
-# ---------- validated source identity ----------
-if (-not $SourceRevision) { $SourceRevision = (& $gitExe -C $RepoRoot rev-parse HEAD).Trim() }
-if (-not $SourceRevisionShort) { $SourceRevisionShort = (& $gitExe -C $RepoRoot rev-parse --short=12 HEAD).Trim() }
-$Rev = $SourceRevision.ToLowerInvariant()
-$Short = $SourceRevisionShort.ToLowerInvariant()
-if ($Rev.Length -ne 40) { Fail "SourceRevision '$Rev' is not a 40-char commit sha." }
+# ---------- validated source identity (pinned; NOT packaging HEAD) ----------
+# Installer evidence is tied to the validated native source, not to whichever
+# commit happens to add the packaging files. Using packaging HEAD here would be
+# self-referential: committing the installer would bump HEAD and falsely mark
+# the installer stale on the next -Verify.
+if (-not $ValidatedSourcePath) { $ValidatedSourcePath = Join-Path $PSScriptRoot 'VALIDATED_SOURCE.json' }
+if (-not (Test-Path -LiteralPath $ValidatedSourcePath)) {
+    Fail "Pinned validated-source marker missing: $ValidatedSourcePath"
+}
+$validated = Get-Content -LiteralPath $ValidatedSourcePath -Raw | ConvertFrom-Json
+$pinnedRev = ([string] $validated.source_revision).ToLowerInvariant()
+$pinnedShort = ([string] $validated.source_revision_short).ToLowerInvariant()
+$pinnedNativePath = [string] $validated.native_tree_path
+$pinnedNativeHash = ([string] $validated.native_tree_hash).ToLowerInvariant()
+$pinnedShaderPath = [string] $validated.shader_tree_path
+$pinnedShaderHash = ([string] $validated.shader_tree_hash).ToLowerInvariant()
+$pinnedReportHash = ([string] $validated.matrix_report_sha256).ToLowerInvariant()
+$headRev = (& $gitExe -C $RepoRoot rev-parse HEAD).Trim()
 
-$reportRel = 'native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md'
+if ($pinnedRev.Length -ne 40) { Fail "VALIDATED_SOURCE.json source_revision '$pinnedRev' is not a 40-char sha." }
+if (-not $pinnedNativePath -or $pinnedNativeHash.Length -ne 40) {
+    Fail 'VALIDATED_SOURCE.json has an invalid native_tree_hash.'
+}
+# Explicit params still override the pin (e.g. a CI job with a different target).
+if ($SourceRevision) { $pinnedRev = $SourceRevision.ToLowerInvariant() }
+if ($SourceRevisionShort) { $pinnedShort = $SourceRevisionShort.ToLowerInvariant() }
+$Rev = $pinnedRev
+$Short = $pinnedShort
+if ($Short.Length -lt 7) { $Short = $Rev.Substring(0, 12) }
+
+# Sanity: the pinned marker must describe a real commit with that native tree.
+$revSpec = $Rev + ':' + $pinnedNativePath
+$markerTree = (& $gitExe -C $RepoRoot rev-parse $revSpec).Trim().ToLowerInvariant()
+if ($markerTree -ne $pinnedNativeHash) {
+    Fail "VALIDATED_SOURCE.json is inconsistent: native_tree_hash $pinnedNativeHash does not equal git rev-parse '$revSpec' ($markerTree)."
+}
+
+# Source-drift gate: packaging commits are fine; native/shader source changes are not.
+$headSpec = 'HEAD:' + $pinnedNativePath
+$currentNativeHash = if ($CurrentNativeTreeHash) {
+    $CurrentNativeTreeHash.ToLowerInvariant()
+} else {
+    (& $gitExe -C $RepoRoot rev-parse $headSpec).Trim().ToLowerInvariant()
+}
+if ($currentNativeHash -ne $pinnedNativeHash) {
+    Fail "VALIDATED SOURCE DRIFT: current HEAD:$pinnedNativePath tree $currentNativeHash does not match pinned validated tree $pinnedNativeHash ($Rev). Re-validate and update VALIDATED_SOURCE.json explicitly."
+}
+if ($pinnedShaderPath -and $pinnedShaderHash.Length -eq 40) {
+    $headShaderSpec = 'HEAD:' + $pinnedShaderPath
+    $currentShaderHash = (& $gitExe -C $RepoRoot rev-parse $headShaderSpec).Trim().ToLowerInvariant()
+    if ($currentShaderHash -ne $pinnedShaderHash) {
+        Fail "VALIDATED SOURCE DRIFT: current HEAD:$pinnedShaderPath tree $currentShaderHash does not match pinned validated tree $pinnedShaderHash ($Rev). Re-validate and update VALIDATED_SOURCE.json explicitly."
+    }
+}
+
+$reportRel = [string] $validated.matrix_report_path
+if (-not $reportRel) { $reportRel = 'native/aeolia-shell/reports/golden-matrix-full-2026-11-22.md' }
 $reportPath = Join-Path $RepoRoot ($reportRel -replace '/', '\')
 if (-not (Test-Path -LiteralPath $reportPath)) { Fail "Golden Matrix report missing: $reportPath" }
 $reportHash = Get-Sha256 $reportPath
+if ($pinnedReportHash -and $reportHash -ne $pinnedReportHash) {
+    Fail "VALIDATED SOURCE DRIFT: current matrix report sha256 $reportHash does not match pinned $pinnedReportHash ($Rev)."
+}
 
-Write-Host "[source] revision=$Rev"
+Write-Host "[source] pinned validated revision=$Rev (packaging HEAD=$headRev)"
+Write-Host "[source] native tree=$pinnedNativeHash (current $currentNativeHash) OK"
 Write-Host "[source] report=$reportRel sha256=$reportHash"
 
 # ---------- tools ----------

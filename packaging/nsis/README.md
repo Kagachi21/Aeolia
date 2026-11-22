@@ -110,14 +110,25 @@ The build uses `RUSTFLAGS="-C link-arg=/DEBUG:NONE"` and an isolated
 `MAKENSIS_PATH`, `SEVENZIP_PATH` or `CARGO_TARGET_DIR` if needed. No repo build
 config is changed and no shader source is edited.
 
+`VALIDATED_SOURCE.json` pins the validated native source target (revision
+`d395ca39fd7bfaf9b794c90f30268325ebbb2e0f`, native tree
+`42296028ca20bbfa014f687ed47d0a2da3378c3f`, shader tree and matrix-report
+hash). The gate compares evidence to **this pin, not to packaging HEAD** — a
+packaging-only commit (such as the one that adds the installer) never makes a
+correctly built installer look stale. It separately fails with
+`VALIDATED SOURCE DRIFT` if the current `HEAD:native/aeolia-shell` or
+`HEAD:shaders` tree no longer matches the pin.
+
 Before building a **different** source revision, explicitly archive or remove
 the prior `LATEST.json`, every `build-record-*.json` and every
-`AeoliaNative-*.exe` for another revision. The build script checks both the
-`LATEST.json` pointer and **all** revision-stamped records: if any recorded
-revision, matrix-report hash, binary hash or installer byte hash contradicts
-the current validated state, it fails with `STALE ARTIFACT BLOCKER` instead of
-silently overwriting evidence. `-Verify` performs the same checks without
-building, plus PE-header and embedded-payload verification.
+`AeoliaNative-*.exe` for another revision, then update `VALIDATED_SOURCE.json`
+to that revision's `git rev-parse <rev>:native/aeolia-shell` tree hash (and
+shader/report hashes). The build script checks both the `LATEST.json` pointer
+and **all** revision-stamped records: if any recorded revision, matrix-report
+hash, binary hash or installer byte hash contradicts the pinned validated
+state, it fails with `STALE ARTIFACT BLOCKER` instead of silently overwriting
+evidence. `-Verify` performs the same checks without building, plus PE-header
+and embedded-payload verification.
 
 **The ticket build did not run the installer and did not deploy to the active
 application.**
