@@ -1,0 +1,331 @@
+warning: aeolia-shell@0.1.0: source OK LiquidGlassRefraction.hlsl sha256=5f696fd0bb33a18f35fa6c5d1bf2e55fbe219bb2956cd28d0c1bf21fdf77c9b3 (LF-normalized)
+warning: aeolia-shell@0.1.0: source OK GlassGPU.hlsl sha256=f47e9e091b7a0be6ee29d6f67b6a13a9e64a1f0f623ccfe3d77b52ad8bfd8f5b (LF-normalized)
+warning: aeolia-shell@0.1.0: source OK CandyGlass.hlsli sha256=4679d73f6773e2335dc4942f33a7a49516555e80ae901f26cd2954a4428eb38e (LF-normalized)
+warning: aeolia-shell@0.1.0: FXC compiler: C:/Program Files (x86)/Windows Kits/10/bin\10.0.26100.0\x64\fxc.exe
+warning: aeolia-shell@0.1.0: shader generation status: COMPILED (base + Candy variant, fxc DXBC)
+   Compiling aeolia-shell v0.1.0 (D:\Project\Aeolia\_worktrees\ticket-24-full-matrix\native\aeolia-shell)
+warning: variable does not need to be mutable
+   --> src\extras.rs:798:13
+    |
+798 |         let mut request_lines = vec![
+    |             ----^^^^^^^^^^^^^
+    |             |
+    |             help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `CAP_UNKNOWN_MODE` is never used
+  --> src\capture.rs:62:11
+   |
+62 | pub const CAP_UNKNOWN_MODE: &str = "Mode tidak dikenal";
+   |           ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: associated items `parse` and `label` are never used
+   --> src\capture.rs:89:12
+    |
+ 88 | impl CaptureMode {
+    | ---------------- associated items in this implementation
+ 89 |     pub fn parse(token: &str) -> Option<Self> {
+    |            ^^^^^
+...
+108 |     pub fn label(self) -> &'static str {
+    |            ^^^^^
+
+warning: function `find_window_rect` is never used
+    --> src\capture.rs:1064:8
+     |
+1064 | pub fn find_window_rect() -> Option<(String, CaptureRect)> {
+     |        ^^^^^^^^^^^^^^^^
+
+warning: function `open_capture_folder` is never used
+    --> src\capture.rs:1122:8
+     |
+1122 | pub fn open_capture_folder(path: &str) -> bool {
+     |        ^^^^^^^^^^^^^^^^^^^
+
+warning: constant `CPU_LABEL` is never used
+  --> src\controls.rs:49:11
+   |
+49 | pub const CPU_LABEL: &str = "CPU";
+   |           ^^^^^^^^^
+
+warning: constant `RAM_LABEL` is never used
+  --> src\controls.rs:50:11
+   |
+50 | pub const RAM_LABEL: &str = "RAM";
+   |           ^^^^^^^^^
+
+warning: constant `VK_VOLUME_UP` is never used
+   --> src\controls.rs:766:11
+    |
+766 | pub const VK_VOLUME_UP: u8 = 0xaf;
+    |           ^^^^^^^^^^^^
+
+warning: constant `VK_VOLUME_DOWN` is never used
+   --> src\controls.rs:767:11
+    |
+767 | pub const VK_VOLUME_DOWN: u8 = 0xae;
+    |           ^^^^^^^^^^^^^^
+
+warning: constant `VK_VOLUME_MUTE` is never used
+   --> src\controls.rs:768:11
+    |
+768 | pub const VK_VOLUME_MUTE: u8 = 0xad;
+    |           ^^^^^^^^^^^^^^
+
+warning: constant `SMTC_NOTE` is never used
+  --> src\media.rs:50:11
+   |
+50 | pub const SMTC_NOTE: &str = "SMTC not available in native build; media is window-title fixture only";
+   |           ^^^^^^^^^
+
+warning: constant `CUSTOM_HINT` is never used
+  --> src\media.rs:56:11
+   |
+56 | pub const CUSTOM_HINT: &str =
+   |           ^^^^^^^^^^^
+
+warning: constant `ADHAN_FILE_FILTER` is never used
+  --> src\media.rs:59:11
+   |
+59 | pub const ADHAN_FILE_FILTER: &str = "mp3, wav, ogg, m4a, flac";
+   |           ^^^^^^^^^^^^^^^^^
+
+warning: function `dominant_colors` is never used
+   --> src\media.rs:492:8
+    |
+492 | pub fn dominant_colors(bgra: &[u8], width: usize, height: usize) -> Option<TrackColors> {
+    |        ^^^^^^^^^^^^^^^
+
+warning: field `notify_title` is never read
+   --> src\media.rs:785:9
+    |
+779 | pub struct AdhanState {
+    |            ---------- field in this struct
+...
+785 |     pub notify_title: String,
+    |         ^^^^^^^^^^^^
+    |
+    = note: `AdhanState` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: constant `MIC_COM_HINT` is never used
+   --> src\pill_content.rs:229:11
+    |
+229 | pub const MIC_COM_HINT: &str = "Core Audio menolak akses ke mikrofon (COM error)";
+    |           ^^^^^^^^^^^^
+
+warning: struct `StoreSite` is never constructed
+   --> src\settings.rs:566:12
+    |
+566 | pub struct StoreSite {
+    |            ^^^^^^^^^
+
+warning: struct `StoreShelfItem` is never constructed
+   --> src\settings.rs:578:12
+    |
+578 | pub struct StoreShelfItem {
+    |            ^^^^^^^^^^^^^^
+
+warning: struct `StoreClip` is never constructed
+   --> src\settings.rs:592:12
+    |
+592 | pub struct StoreClip {
+    |            ^^^^^^^^^
+
+warning: struct `StoreNotice` is never constructed
+   --> src\settings.rs:605:12
+    |
+605 | pub struct StoreNotice {
+    |            ^^^^^^^^^^^
+
+warning: struct `StoreTask` is never constructed
+   --> src\settings.rs:622:12
+    |
+622 | pub struct StoreTask {
+    |            ^^^^^^^^^
+
+warning: struct `CoreStore` is never constructed
+   --> src\settings.rs:637:12
+    |
+637 | pub struct CoreStore {
+    |            ^^^^^^^^^
+
+warning: method `clamped` is never used
+   --> src\settings.rs:690:12
+    |
+687 | impl CoreStore {
+    | -------------- method in this implementation
+...
+690 |     pub fn clamped(mut self) -> Self {
+    |            ^^^^^^^
+
+warning: function `store_to_json` is never used
+   --> src\settings.rs:772:8
+    |
+772 | pub fn store_to_json(store: &CoreStore) -> String {
+    |        ^^^^^^^^^^^^^
+
+warning: function `store_from_json` is never used
+   --> src\settings.rs:776:8
+    |
+776 | pub fn store_from_json(json: &str) -> CoreStore {
+    |        ^^^^^^^^^^^^^^^
+
+warning: struct `MemoryStateStore` is never constructed
+   --> src\settings.rs:867:12
+    |
+867 | pub struct MemoryStateStore {
+    |            ^^^^^^^^^^^^^^^^
+
+warning: method `save_count` is never used
+   --> src\settings.rs:873:12
+    |
+872 | impl MemoryStateStore {
+    | --------------------- method in this implementation
+873 |     pub fn save_count(&self) -> usize {
+    |            ^^^^^^^^^^
+
+warning: struct `FileStateStore` is never constructed
+   --> src\settings.rs:879:12
+    |
+879 | pub struct FileStateStore {
+    |            ^^^^^^^^^^^^^^
+
+warning: associated functions `new` and `default_path` are never used
+   --> src\settings.rs:884:12
+    |
+883 | impl FileStateStore {
+    | ------------------- associated functions in this implementation
+884 |     pub fn new(path: PathBuf) -> Self {
+    |            ^^^
+...
+888 |     pub fn default_path() -> Self {
+    |            ^^^^^^^^^^^^
+
+warning: methods `load` and `save` are never used
+   --> src\settings.rs:897:12
+    |
+896 | impl MemoryStateStore {
+    | --------------------- methods in this implementation
+897 |     pub fn load(&self) -> CoreStore {
+    |            ^^^^
+...
+901 |     pub fn save(&self, store: &CoreStore) -> Result<(), String> {
+    |            ^^^^
+
+warning: methods `load` and `save` are never used
+   --> src\settings.rs:909:12
+    |
+908 | impl FileStateStore {
+    | ------------------- methods in this implementation
+909 |     pub fn load(&self) -> CoreStore {
+    |            ^^^^
+...
+916 |     pub fn save(&self, store: &CoreStore) -> Result<(), String> {
+    |            ^^^^
+
+warning: unused `BOOL` that must be used
+   --> src\capture.rs:971:13
+    |
+971 |             DeleteDC(mem_dc);
+    |             ^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+help: use `let _ = ...` to ignore the resulting value
+    |
+971 |             let _ = DeleteDC(mem_dc);
+    |             +++++++
+
+warning: unused `BOOL` that must be used
+   --> src\capture.rs:981:13
+    |
+981 |             DeleteObject(bitmap.into());
+    |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+help: use `let _ = ...` to ignore the resulting value
+    |
+981 |             let _ = DeleteObject(bitmap.into());
+    |             +++++++
+
+warning: unused `BOOL` that must be used
+   --> src\capture.rs:982:13
+    |
+982 |             DeleteDC(mem_dc);
+    |             ^^^^^^^^^^^^^^^^
+    |
+help: use `let _ = ...` to ignore the resulting value
+    |
+982 |             let _ = DeleteDC(mem_dc);
+    |             +++++++
+
+warning: unused `BOOL` that must be used
+    --> src\capture.rs:1004:9
+     |
+1004 |         DeleteObject(bitmap.into());
+     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+     |
+help: use `let _ = ...` to ignore the resulting value
+     |
+1004 |         let _ = DeleteObject(bitmap.into());
+     |         +++++++
+
+warning: unused `BOOL` that must be used
+    --> src\capture.rs:1005:9
+     |
+1005 |         DeleteDC(mem_dc);
+     |         ^^^^^^^^^^^^^^^^
+     |
+help: use `let _ = ...` to ignore the resulting value
+     |
+1005 |         let _ = DeleteDC(mem_dc);
+     |         +++++++
+
+warning: `aeolia-shell` (bin "aeolia-shell") generated 36 warnings (run `cargo fix --bin "aeolia-shell" -p aeolia-shell` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.69s
+     Running `C:/Users/Lycaon/AppData/Local/Temp/aeolia-ticket24-target\debug\aeolia-shell.exe`
+============================================================
+ A E O L I A  -  NATIVE SHELL + EXPANDED MODE (issue #13)
+
+ Pure native Rust/Win32/D3D11. No Electron, WebView2 or Tauri.
+ One canonical AppState; renderers get immutable snapshots.
+ Frame order: HLSL glass -> D2D/DirectWrite -> egui (Expanded only) -> Present.
+ Pill: no egui input/draw. Expanded: measured card, tab strip, Today, grid.
+============================================================
+[settings] persistence file: C:\Users\Lycaon\AppData\Local\Aeolia\settings.json
+[shell] native island running: click Pill or rest the cursor to open; Escape, close button or mouse-leave to return.
+[host] step: create D3D11 device + swap chain (BGRA)
+[host] step: GetBuffer + CreateRenderTargetView
+[host] step: D2D factory/device/context from the same IDXGIDevice
+[host] step: CreateBitmapFromDxgiSurface (shared back buffer)
+[host] D2D bitmap variant 'premultiplied+TARGET' failed: The parameter is incorrect. (0x80070057)
+[host] D2D bitmap variant 'ignore+TARGET' failed: The parameter is incorrect. (0x80070057)
+[host] D2D bitmap variant OK: premultiplied+TARGET|CANNOT_DRAW
+[host] step: DirectWrite factory + clock/date text formats
+[host] step: egui-directx11::Renderer::new(same device)
+[host] step: glass VS/PS/sampler/texture/cbuffers
+[host] glass: CreateVertexShader (736 bytes)
+[host] glass: CreatePixelShader (15320 bytes)
+[device] driver=HARDWARE feature_level=0xb000 glass=COMPILED
+[glass] live=true note=live GDI desktop sample; raw RGBA, no base64 frame stream
+[frame 1 ] frame=1  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 2 ] frame=2  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 3 ] frame=3  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 4 ] frame=4  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 5 ] frame=5  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 6 ] frame=6  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[frame 7 ] frame=7  mode=Pill          click_through=false egui_input=false egui_render=SKIPPED settings=closed page=General | logical=(885,4) 150x36 dpi=1.00 physical=(885,4) 150x36 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=SKIPPED (egui only in Expanded Mode) | Present(hr=0x00000000)
+[host] D2D bitmap variant 'premultiplied+TARGET' failed: The parameter is incorrect. (0x80070057)
+[host] D2D bitmap variant 'ignore+TARGET' failed: The parameter is incorrect. (0x80070057)
+[host] D2D bitmap variant OK: premultiplied+TARGET|CANNOT_DRAW
+[host] swap chain resized to 360x146 (measured card geometry)
+[frame 7 ] frame=7  mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 8 ] frame=8  mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 9 ] frame=9  mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 10] frame=10 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 11] frame=11 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 12] frame=12 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 13] frame=13 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 14] frame=14 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)
+[frame 15] frame=15 mode=Expanded Mode click_through=false egui_input=true  egui_render=MOUNTED settings=closed page=General | logical=(780,4) 360x146 dpi=1.00 physical=(780,4) 360x146 monitor=(0,0) 1920x1080 | glass=DRAWN d2d=DRAWN egui=MOUNTED | Present(hr=0x00000000)

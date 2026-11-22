@@ -1864,6 +1864,47 @@ mod tests {
     }
 
     #[test]
+    fn golden_capture_adapter_failure_rows_are_sensitive_and_honest() {
+        // The three adapter-failure rows (no window / blank window / no screen)
+        // are implemented in capture.rs and walked by --self-test but were
+        // missing from the Golden Matrix. Prove they are not vacuous: each
+        // row must report the exact honest outcome token, reject a fabricated
+        // PNG claim, and fail if its injected adapter failure is removed.
+        let matrix = load();
+        let cases = [
+            ("CAPTURE-NO-WINDOW-009", "no-window"),
+            ("CAPTURE-BLANK-WINDOW-010", "blank-window"),
+            ("CAPTURE-NO-SCREEN-011", "no-screen"),
+        ];
+        for (id, token) in cases {
+            let correct = matrix
+                .rows
+                .iter()
+                .find(|r| r.id == id)
+                .unwrap_or_else(|| panic!("{id} must be committed"));
+            assert!(evaluate_row(correct).passed(), "{id} must pass the gate");
+
+            let result_line = &correct.expected.capture_fingerprint.as_ref().unwrap()[1];
+            assert!(result_line.contains(token), "{id} must report outcome {token}");
+            assert!(result_line.contains("wrote_png=false"), "{id} must not fabricate a PNG");
+            assert!(result_line.contains("supported=true"), "{id} adapter is reachable but failed");
+
+            let mut lying = correct.clone();
+            lying.expected.capture_fingerprint.as_mut().unwrap()[1] =
+                result_line.replace("wrote_png=false", "wrote_png=true");
+            let r = evaluate_row(&lying);
+            assert!(!r.passed(), "{id} must reject a fabricated PNG claim");
+            assert!(r.failures.iter().any(|f| f.contains("capture_fingerprint")));
+
+            let mut no_failure = correct.clone();
+            no_failure.fixture.capture = CaptureFixture::default();
+            let r = evaluate_row(&no_failure);
+            assert!(!r.passed(), "{id} must be sensitive to its adapter failure flag");
+            assert!(r.failures.iter().any(|f| f.contains("capture_fingerprint")));
+        }
+    }
+
+    #[test]
     fn golden_probe_detects_a_lying_controls_fingerprint() {
         let matrix = load();
         let correct = matrix

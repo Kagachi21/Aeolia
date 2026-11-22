@@ -7728,6 +7728,249 @@
       }
     },
     {
+      "id": "CAPTURE-NO-WINDOW-009",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/main/capture.ts:74,89-91 (window capture); ADR-0005 adapter honesty; native/aeolia-shell/src/capture.rs:535-537",
+      "trigger": "window capture adapter reports no target window -> honest no-window state, no fabricated PNG",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureWindow"
+          ]
+        },
+        "capture": {
+          "window_missing": true
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=window|outcome=no-window|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "No target window produces an honest no-window error (Tidak ada jendela yang bisa ditangkap); no PNG is fabricated."
+      }
+    },
+    {
+      "id": "CAPTURE-BLANK-WINDOW-010",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/main/capture.ts:74,89-91 (window capture); ADR-0005 adapter honesty; native/aeolia-shell/src/capture.rs:538-540",
+      "trigger": "window capture adapter returns a blank frame -> honest blank-window state, no black PNG",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureWindow"
+          ]
+        },
+        "capture": {
+          "window_blank": true
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=window|outcome=blank-window|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "A blank window frame produces an honest blank-window error (Jendela tidak mengembalikan gambar); no black PNG is fabricated."
+      }
+    },
+    {
+      "id": "CAPTURE-NO-SCREEN-011",
+      "panel": "Expanded/Capture",
+      "source_pointer": "src/main/capture.ts:20 (full-screen capture); ADR-0005 adapter honesty; native/aeolia-shell/src/capture.rs:544-546",
+      "trigger": "screen capture adapter reports no display -> honest no-screen state, no fabricated PNG",
+      "fixture": {
+        "clock": {
+          "year": 2026,
+          "month": 11,
+          "day": 21,
+          "hour": 9,
+          "minute": 41
+        },
+        "settings": {
+          "position": "center",
+          "style": "dynamic",
+          "scale": "auto",
+          "edge_margin": 4,
+          "offset_x": 0,
+          "offset_y": 0,
+          "card_width": 360,
+          "animation_ms": 250
+        },
+        "monitor": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "dpi_scale": 1.0,
+        "interaction": {
+          "intents": [
+            "Open",
+            "SelectTab(capture)",
+            "CaptureFull"
+          ]
+        },
+        "capture": {
+          "screen_missing": true
+        }
+      },
+      "expected": {
+        "clock_text": "09:41",
+        "date_text": "21 Nov",
+        "mode": "Expanded Mode",
+        "click_through": false,
+        "egui": "MOUNTED",
+        "logical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "physical_rect": {
+          "x": 780,
+          "y": 4,
+          "width": 360,
+          "height": 146
+        },
+        "active_tab": "capture",
+        "persisted_last_tab": "capture",
+        "open_source": "click",
+        "egui_sequence": [
+          "MOUNTED",
+          "MOUNTED",
+          "MOUNTED"
+        ],
+        "panel_status": "IMPLEMENTED",
+        "capture_fingerprint": [
+          "capture-panel|title=Capture|sub=Tangkapan layar & rekaman|hint=Ctrl+Shift+S|full=Full screen|area=Area|window=Window|record=Record screen|folder=Buka folder|status=Hasil disimpan ke Pictures/Aeolia|area_hint=Seret untuk memilih area · Esc untuk batal",
+          "capture-result|mode=full|outcome=no-screen|supported=true|width=0|height=0|file=-|dir=Pictures/Aeolia|source=adapter|protected=false|wrote_png=false",
+          "capture-record|outcome=record-no-go|supported=false|file=none|error=Rekaman tidak tersedia: encoder video tidak tersedia|note=Tidak ada file video atau PNG yang dipalsukan sebagai video.",
+          "capture-glass|origin=desktop|sampled=true|base64=false|sample_hash=d8ddb54b3661bf0e|width=64|height=64|note=deterministic desktop sample fixture; no base64 frame stream",
+          "capture-geometry|rotation=0|area=(20,20,240x120)|window=(100,80,640x480)|backend=fixture"
+        ]
+      },
+      "probe": "cargo test golden_matrix_rows_pass; cargo run -- --matrix --json; cargo run -- --self-test",
+      "evidence": {
+        "note": "No available screen produces an honest no-screen error (Layar tidak tersedia); no PNG is fabricated."
+      }
+    },
+    {
       "id": "HOTKEY-OPEN-001",
       "panel": "Controls",
       "source_pointer": "src/main/main.ts:198-216; src/main/settings.ts:151-152,198; src/settings/settings.ts:956-960",

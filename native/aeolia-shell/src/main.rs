@@ -914,6 +914,7 @@ fn self_test_os_panels(failures: &mut i32) {
         ("06-denied", r#""screen_denied":true"#, "CaptureFull", "denied"),
         ("07-blank-window", r#""window_blank":true"#, "CaptureWindow", "blank-window"),
         ("08-no-window", r#""window_missing":true"#, "CaptureWindow", "no-window"),
+        ("08b-no-screen", r#""screen_missing":true"#, "CaptureFull", "no-screen"),
     ] {
         let s = capture_self_test_state(&fixture_json(8, extra), &[intent_token]);
         let snap = s.snapshot();
@@ -2154,7 +2155,7 @@ fn self_test(frames: u32) -> i32 {
     self_test_stubs(&mut failures);
     println!("------------------------------------------------------------");
     if failures == 0 {
-        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 11 capture steps + 9 Controls steps + 14 Extras steps + 2 honest stubs + open/read/change/reapply/save/load.", frame_rows.len());
+        println!("[PASS] self-test complete: {} Pill frames + 23 Pill content + 6 transitions + 12 Settings pages + 12 notifications + 14 media steps + 15 utility steps + 12 capture steps + 9 Controls steps + 14 Extras steps + 2 honest stubs + open/read/change/reapply/save/load.", frame_rows.len());
         println!("[PASS] Pill -> Expanded -> tab switch -> All-panels -> Pill -> hover reopen verified.");
         println!("[PASS] egui input/draw only in Expanded Mode; Pill remains non-click-through at 150x36 (ADR-0007).");
         println!("[PASS] Golden Matrix: exact strings, geometry and state outcomes ({} rows).", matrix.rows.len());
